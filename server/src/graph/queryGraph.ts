@@ -156,7 +156,8 @@ function fuse(state: QueryStateType) {
   for (const { id, score, ranks } of ranked) {
     const base = pool.get(id);
     if (!base) continue;
-    fused.push({ ...base, channel: "fused", score, ranks });
+    // 保留原始通道（vector/graph/path），融合信息放在 ranks 里，方便前端展示与路径保底判断
+    fused.push({ ...base, score, ranks });
   }
   const top = fused.slice(0, Math.max(12, state.topK * 2));
 
@@ -218,13 +219,26 @@ async function rerankNode(state: QueryStateType) {
     };
   }
   const out = await rerankEvidence(analysis.rewritten || state.question, candidates, 8);
+
+  // 结构证据保底：cross-encoder 偏爱长文本，容易把关系路径全挤掉，
+  // 而路径恰恰是 Graph RAG 的价值所在，这里固定保留 top-2。
+  let items = out.items;
+  let reserved = 0;
+  if (!items.some((e) => e.channel === "path")) {
+    const paths = candidates.filter((e) => e.channel === "path").slice(0, 2);
+    if (paths.length) {
+      items = [...paths.map((p) => ({ ...p, score: Math.max(p.score, 0.35) })), ...items];
+      reserved = paths.length;
+    }
+  }
+
   return {
-    reranked: out.items,
+    reranked: items,
     rerankApplied: out.applied,
     rerankFallback: out.fallback,
-    ...step("rerank", "cross-encoder 精排", t0, out.note, {
+    ...step("rerank", "cross-encoder 精排", t0, `${out.note}${reserved ? `，结构证据保底 ${reserved} 条` : ""}`, {
       mode: out.fallback ? "heuristic" : "api",
-      top: out.items.slice(0, 4).map((e) => `${e.id} ${e.score.toFixed(3)}`),
+      top: items.slice(0, 4).map((e) => `${e.id} ${e.score.toFixed(3)}`),
     }),
   };
 }

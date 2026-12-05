@@ -1,4 +1,4 @@
-import { cy } from "../db/neo4j";
+import { cy, int } from "../db/neo4j";
 import { embed, embedOne } from "../llm/client";
 import { createLogger } from "../logger";
 import type { Evidence, GraphEdge, GraphNode, LinkedEntity } from "../types";
@@ -158,9 +158,13 @@ export async function expandSubgraph(
   return { nodes: [...nodeMap.values()], edges: [...edgeMap.values()], facts, chunks };
 }
 
+/** Neo4j 的 count()/int 参数会返回 Integer 对象，前端要的是 number */
+const toNum = (v: unknown): number =>
+  typeof v === "number" ? v : Number((v as { low?: number })?.low ?? 0);
+
 /** 全图概览（图谱页首屏） */
 export async function graphOverview(limit = 80): Promise<{ nodes: GraphNode[]; edges: GraphEdge[] }> {
-  const nodes = await cy<{ id: string; name: string; type: string; description: string; degree: number }>(
+  const nodes = await cy<{ id: string; name: string; type: string; description: string; degree: unknown }>(
     `MATCH (e:Entity)
      OPTIONAL MATCH (e)-[r:REL]-()
      WITH e, count(r) AS degree
@@ -168,7 +172,7 @@ export async function graphOverview(limit = 80): Promise<{ nodes: GraphNode[]; e
             coalesce(e.description,'') AS description, degree
      ORDER BY degree DESC
      LIMIT $limit`,
-    { limit }
+    { limit: int(limit) }
   );
   const ids = new Set(nodes.map((n) => n.id));
   const edges = await cy<GraphEdge>(
@@ -178,8 +182,13 @@ export async function graphOverview(limit = 80): Promise<{ nodes: GraphNode[]; e
      LIMIT 400`
   );
   return {
-    nodes: nodes.map((n) => ({ ...n, mentions: n.degree })),
-    edges: edges.filter((e) => ids.has(e.source) && ids.has(e.target)),
+    nodes: nodes.map((n) => {
+      const degree = toNum(n.degree);
+      return { ...n, degree, mentions: degree };
+    }),
+    edges: edges
+      .filter((e) => ids.has(e.source) && ids.has(e.target))
+      .map((e) => ({ ...e, weight: toNum(e.weight) || 1 })),
   };
 }
 
@@ -191,8 +200,11 @@ export async function graphStats() {
      RETURN entities, rels, chunks`
   );
   const r = rows[0];
-  const num = (v: unknown) => (typeof v === "number" ? v : Number((v as { low?: number })?.low ?? 0));
-  return { entities: num(r?.entities), relations: num(r?.rels), chunks: num(r?.chunks) };
+  return {
+    entities: toNum(r?.entities),
+    relations: toNum(r?.rels),
+    chunks: toNum(r?.chunks),
+  };
 }
 
 export { embed };
