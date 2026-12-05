@@ -1,0 +1,15 @@
+{
+  "name": "graph-rag-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Graph RAG demo: Neo4j + pgvector + LangGraph, 全栈 Node.js",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix web install",
+    "dev": "node scripts/dev.js",
+    "dev:server": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "build": "npm --prefix web run build && npm --prefix server run build",
+    "start": "node server/dist/index.js",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix web run build -- --mode production --emptyOutDir false"
+  }
+}
