@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>graph_rag_demo · 全链路拓扑（系统 + 数据库 + 图谱）</title>
+<title>GraphRAG 学习拓扑（系统 + 表 + 字段 + 图谱）</title>
 <style>
+
   :root{
     --bg:#f6f8fc; --card:#fff; --ink:#1f2937; --sub:#64748b; --line:#e6ebf2;
     --blue:#2563eb; --blue-bg:#eef4ff;
@@ -97,10 +98,72 @@
   .g-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
   .dark-note{font-size:12px;color:#94a3b8;margin-top:11px}
   footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:18px}
+
+
+  :root{
+    --bg:#f6f8fc; --card:#fff; --ink:#1f2937; --sub:#64748b; --line:#e6ebf2;
+    --blue:#2563eb; --blue-bg:#eef4ff; --blue-line:#bfdbfe;
+    --green:#059669; --green-bg:#ecfdf5; --green-line:#a7f3d0;
+    --orange:#d97706; --orange-bg:#fff7ed; --orange-line:#fdba74;
+    --purple:#7c3aed;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);padding:30px 24px 56px;line-height:1.6}
+  .wrap{max-width:1320px;margin:0 auto}
+  header{margin-bottom:18px}
+  h1{font-size:26px;font-weight:800;letter-spacing:.3px}
+  .lead{margin-top:9px;color:var(--sub);font-size:14px;max-width:1050px}
+  .lead b{color:var(--ink)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0 20px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:12.5px;color:var(--sub)}
+  .stat b{color:var(--ink);margin-left:5px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px;margin-bottom:21px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .sec-head{display:flex;align-items:center;gap:13px;margin-bottom:15px}
+  .sec-no{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff;flex:none}
+  .sec-head.blue .sec-no{background:var(--blue)} .sec-head.green .sec-no{background:var(--green)} .sec-head.orange .sec-no{background:var(--orange)} .sec-head.purple .sec-no{background:var(--purple)}
+  .sec-head h2{font-size:18px;font-weight:750}
+  .sec-sub{font-size:12.5px;color:var(--sub)}
+  .canvas{background:#fbfcff;border:1px solid var(--line);border-radius:14px;padding:6px;overflow:auto}
+  svg{display:block;width:100%;min-width:1080px;height:auto}
+  .edge{fill:none;stroke:#94a3b8;stroke-width:1.8}
+  .edge.dash{fill:none;stroke:#a78bfa;stroke-width:1.8;stroke-dasharray:6 5}
+  .lbl-bg{fill:#fff;stroke:#e6ebf2;stroke-width:.7}
+  .lbl{font-size:11px;fill:#475569;font-weight:700}
+  .tbl text{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .tbl .bg{fill:#fff;stroke-width:1.5}
+  .tbl.blue .bg{fill:var(--blue-bg);stroke:var(--blue-line)}
+  .tbl.green .bg{fill:var(--green-bg);stroke:var(--green-line)}
+  .tbl.orange .bg{fill:var(--orange-bg);stroke:var(--orange-line)}
+  .tbl .bar{height:38px}
+  .tbl.blue .bar{fill:#dbeafe} .tbl.green .bar{fill:#d1fae5} .tbl.orange .bar{fill:#ffedd5}
+  .tbl .tn{font-size:14px;font-weight:800;fill:#1e293b}
+  .tbl .nk{font-size:11px;fill:#64748b;font-family:"Noto Sans SC",sans-serif}
+  .tbl .fl{font-size:11.5px;fill:#334155}
+  .tbl .ty{font-size:10px;fill:#94a3b8;text-anchor:end}
+  .tbl .bd{font-size:9px;font-weight:800;fill:#fff;text-anchor:middle}
+  .tbl .bd.PK{fill:#2563eb} .tbl .bd.FK{fill:#7c3aed} .tbl .bd.UK{fill:#059669}
+  .tbl .bd.VEC{fill:#0d9488} .tbl .bd.JSON{fill:#d97706} .tbl .bd.ARR{fill:#64748b}
+  .legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:13px;font-size:12.5px;color:var(--sub)}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2px solid #94a3b8;vertical-align:middle;margin-right:6px}
+  .legend i.d{border-top:2px dashed #a78bfa}
+  .legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td code{background:#f1f5f9;padding:1px 6px;border-radius:5px;font-size:12px}
+  .map{font-size:16px;color:#94a3b8;text-align:center;white-space:nowrap}
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:6px}
+  .note{border:1px solid var(--line);border-radius:13px;padding:14px 16px;background:#fbfcff}
+  .note b{display:block;font-size:13.5px;margin-bottom:5px}
+  .note span{font-size:12.5px;color:var(--sub)}
+  .foot{margin-top:12px;font-size:12px;color:var(--sub);line-height:1.8}
+  .foot b{color:var(--ink)}
+
 </style>
 </head>
 <body>
 <div class="wrap">
+
 
 <header>
   <h1>graph_rag_demo · 全链路拓扑（系统 + 数据库 + 图谱）</h1>
@@ -116,7 +179,7 @@
   <span class="stat">PG 表<b>7 张</b></span>
   <span class="stat">Neo4j 实体<b>44 个</b></span>
   <span class="stat">Neo4j 关系<b>36 条</b></span>
-</div>
+</div><div style="margin:26px 0 16px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--purple);border-radius:12px"><div style="font-size:18px;font-weight:800">第一部分 · 全链路总览</div><div style="font-size:12.5px;color:var(--sub)">系统全景 → 七张表怎么存 → Neo4j 全局图谱</div></div>
 
 <!-- ① 系统全景 -->
 <section>
@@ -353,7 +416,7 @@
   </p>
 </section>
 
-<footer>参照两张系统截图与 database-topology-easy.html 生成 · 数据来自本地 Postgres 与 Neo4j 只读查询</footer>
+
 </div>
 
 <script>
@@ -423,6 +486,392 @@ document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
   if(!ev.target.closest(".g-node"))return;
   document.querySelectorAll(".g-node,.g-edge-wrap").forEach(e=>e.style.opacity="");
 });
+</script>
+<div style="margin:26px 0 16px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--purple);border-radius:12px"><div style="font-size:18px;font-weight:800">第二部分 · 字段级拓扑</div><div style="font-size:12.5px;color:var(--sub)">从表级下钻到列级：谁的主键等于谁的外键，哪些关联只是代码层逻辑</div></div>
+
+
+
+
+
+<!-- ① 建图期 -->
+<section>
+  <div class="sec-head blue">
+    <div class="sec-no">4</div>
+    <div><h2>建图期：字段之间怎么对上</h2><div class="sec-sub">蓝色＝文档数据，绿色＝知识图谱数据；实线＝数据库外键，紫虚线＝代码层逻辑关联</div></div>
+  </div>
+  <div class="canvas"><svg id="svgBuild" viewBox="0 0 1240 700" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="legend">
+    <span><i></i>实线：外键，数据库保证</span>
+    <span><i class="d"></i>虚线：逻辑关联 / 多态引用，数据库不保证</span>
+    <span><span class="sw" style="background:#2563eb"></span>文档</span>
+    <span><span class="sw" style="background:#059669"></span>图谱</span>
+  </div>
+</section>
+
+<!-- ② 问答期 -->
+<section>
+  <div class="sec-head orange">
+    <div class="sec-no">5</div>
+    <div><h2>问答期：一次提问的字段追溯链</h2><div class="sec-sub">run_id 是真外键；ref_id 是多态指针，按 channel 指向 chunks.id 或 entities.id</div></div>
+  </div>
+  <div class="canvas"><svg id="svgQuery" viewBox="0 0 1240 560" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="legend">
+    <span><i></i>实线：runs.id = retrieval_logs.run_id（外键）</span>
+    <span><i class="d"></i>虚线：ref_id 按通道指向不同对象</span>
+  </div>
+</section>
+
+<!-- ③ PG → Neo4j -->
+<section>
+  <div class="sec-head purple">
+    <div class="sec-no">6</div>
+    <div><h2>字段跨库映射：PostgreSQL → Neo4j</h2><div class="sec-sub">同源 ID + MERGE 保证重复建图幂等；PG 存事实，Neo4j 做图查询读模型</div></div>
+  </div>
+  <table>
+    <thead><tr><th style="width:30%">PostgreSQL 字段</th><th style="width:8%"></th><th>Neo4j 对应物</th><th style="width:32%">作用</th></tr></thead>
+    <tbody>
+      <tr><td><code>documents.id</code></td><td class="map">→</td><td><code>(:Document).id</code></td><td>文档节点，同源 ID</td></tr>
+      <tr><td><code>chunks.id</code></td><td class="map">→</td><td><code>(:Chunk).id</code></td><td>切片节点，同源 ID</td></tr>
+      <tr><td><code>entities.id</code></td><td class="map">→</td><td><code>(:Entity).id</code></td><td>实体节点，同源 ID</td></tr>
+      <tr><td><code>entities.canonical</code></td><td class="map">→</td><td><code>(:Entity).canonical</code></td><td>归一化唯一名，跨文档去重</td></tr>
+      <tr><td><code>relations.src_id</code></td><td class="map">→</td><td>关系的起点 Entity</td><td>三元组主语</td></tr>
+      <tr><td><code>relations.dst_id</code></td><td class="map">→</td><td>关系的终点 Entity</td><td>三元组宾语</td></tr>
+      <tr><td><code>relations.rel_type</code></td><td class="map">→</td><td>Relationship 类型</td><td>三元组谓语</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ④ 易错点 -->
+<section>
+  <div class="sec-head green">
+    <div class="sec-no">7</div>
+    <div><h2>读图时最容易踩的四个坑</h2><div class="sec-sub">以仓库 schema.sql 和实际库为准，不照搬对话里的示意数据</div></div>
+  </div>
+  <div class="notes">
+    <div class="note"><b>canonical 不是主键</b><span>主键是 <code>id</code>，<code>canonical</code> 上有唯一索引，用于跨文档实体去重。</span></div>
+    <div class="note"><b>doc_ids 是数组，不是外键</b><span><code>text[]</code> 记录实体出现在哪些文档里，数据库不会校验里面的 ID 是否存在。</span></div>
+    <div class="note"><b>ref_id 是多态指针</b><span>按 <code>channel</code> 指向 chunks 或 entities；实际库只有 graph / vector / rerank 三种，fused 没写入。</span></div>
+    <div class="note"><b>relations 的来源字段没外键</b><span><code>src_id / dst_id / doc_id / chunk_id</code> 都由应用层维护；当前 <code>chunk_id</code> 全是 NULL，是预留字段。</span></div>
+  </div>
+  <p class="foot">
+    字段清单来自 <b>server/src/db/schema.sql</b>；真实取值分布来自本地库只读查询。
+    分享对话里出现的 <code>fused</code> 通道、示例 <code>chunk_003</code> 等属于讲解示意，图中未当作真实数据。
+  </p>
+</section>
+
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}) => {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+};
+
+const F = (name, type, mark = '') => ({ name, type, mark });
+const tables = {
+  doc: { name:'documents', nick:'原始文档', cls:'blue', x:60, y:60, w:320, fields:[
+    F('id','text','PK'), F('title','text'), F('source','text'), F('content','text'),
+    F('char_count','integer'), F('chunk_count','integer'), F('entity_count','integer'),
+    F('relation_count','integer'), F('status','text'), F('error','text'),
+    F('meta','jsonb','JSON'), F('created_at','timestamptz'), F('updated_at','timestamptz')
+  ]},
+  chunk: { name:'chunks', nick:'文档切片', cls:'blue', x:60, y:410, w:320, fields:[
+    F('id','text','PK'), F('doc_id','text','FK'), F('ord','integer'), F('content','text'),
+    F('char_count','integer'), F('embedding','vector(1024)','VEC'), F('created_at','timestamptz')
+  ]},
+  ent: { name:'entities', nick:'知识实体', cls:'green', x:480, y:60, w:320, fields:[
+    F('id','text','PK'), F('name','text'), F('canonical','text','UK'), F('type','text'),
+    F('description','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer'),
+    F('doc_ids','text[]','ARR'), F('created_at','timestamptz'), F('updated_at','timestamptz')
+  ]},
+  alias: { name:'entity_aliases', nick:'实体别名', cls:'green', x:480, y:410, w:320, fields:[
+    F('alias','text','PK'), F('entity_id','text','FK'), F('sim','real'), F('created_at','timestamptz')
+  ]},
+  rel: { name:'relations', nick:'实体关系', cls:'green', x:900, y:170, w:320, fields:[
+    F('id','text','PK'), F('src_id','text'), F('dst_id','text'), F('rel_type','text'),
+    F('description','text'), F('weight','real'), F('doc_id','text'), F('chunk_id','text'),
+    F('created_at','timestamptz')
+  ]},
+  run: { name:'runs', nick:'执行记录', cls:'orange', x:60, y:70, w:340, fields:[
+    F('id','text','PK'), F('kind','text'), F('status','text'), F('question','text'), F('answer','text'),
+    F('latency_ms','integer'), F('prompt_tokens','integer'), F('completion_tokens','integer'),
+    F('trace','jsonb','JSON'), F('result','jsonb','JSON'), F('created_at','timestamptz')
+  ]},
+  log: { name:'retrieval_logs', nick:'召回记录', cls:'orange', x:520, y:70, w:340, fields:[
+    F('id','text','PK'), F('run_id','text','FK'), F('channel','text'), F('ref_id','text'),
+    F('rank','integer'), F('score','real'), F('payload','jsonb','JSON')
+  ]},
+  chunkMini: { name:'chunks', nick:'被召回对象 A', cls:'blue', x:960, y:50, w:230, fields:[
+    F('id','text','PK'), F('doc_id','text','FK'), F('content','text'), F('embedding','vector(1024)','VEC'), F('ord','integer')
+  ]},
+  entMini: { name:'entities', nick:'被召回对象 B', cls:'green', x:960, y:260, w:230, fields:[
+    F('id','text','PK'), F('canonical','text','UK'), F('type','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer')
+  ]}
+};
+
+function drawTable(svg, t) {
+  const h = 38 + t.fields.length * 18 + 14;
+  const g = el('g', { class: 'tbl ' + t.cls });
+  g.appendChild(el('rect', { class:'bg', x:t.x, y:t.y, width:t.w, height:h, rx:14 }));
+  const bar = el('path', {
+    class:'bar',
+    d:`M ${t.x} ${t.y+14} Q ${t.x} ${t.y} ${t.x+14} ${t.y} H ${t.x+t.w-14} Q ${t.x+t.w} ${t.y} ${t.x+t.w} ${t.y+14} V ${t.y+38} H ${t.x} Z`
+  });
+  g.appendChild(bar);
+  const tn = el('text', { class:'tn', x:t.x+16, y:t.y+25 }); tn.textContent = t.name; g.appendChild(tn);
+  const nk = el('text', { class:'nk', x:t.x+t.w-14, y:t.y+25, 'text-anchor':'end' }); nk.textContent = t.nick; g.appendChild(nk);
+  t.fields.forEach((f, i) => {
+    const y = t.y + 56 + i * 18;
+    let fx = t.x + 16;
+    if (f.mark) {
+      g.appendChild(el('rect', { class:'bd '+f.mark, x:fx, y:y-11, width:26, height:14, rx:4 }));
+      const b = el('text', { class:'bd '+f.mark, x:fx+13, y:y }); b.textContent = f.mark; g.appendChild(b);
+      fx += 34;
+    }
+    const fl = el('text', { class:'fl', x:fx, y }); fl.textContent = f.name; g.appendChild(fl);
+    const ty = el('text', { class:'ty', x:t.x+t.w-12, y }); ty.textContent = f.type; g.appendChild(ty);
+  });
+  svg.appendChild(g);
+}
+
+function drawEdge(svg, d, label, x, y, dash = false, marker = 'arrowBuild') {
+  svg.appendChild(el('path', { d, class: 'edge' + (dash ? ' dash' : ''), 'marker-end': `url(#${marker})` }));
+  if (!label) return;
+  let w = 12;
+  for (const ch of label) w += /[\u4e00-\u9fa5（）／]/.test(ch) ? 13 : 7.5;
+  svg.appendChild(el('rect', { class:'lbl-bg', x:x-w/2, y:y-13, width:w, height:19, rx:6 }));
+  const tx = el('text', { class:'lbl', x, y, 'text-anchor':'middle' }); tx.textContent = label; svg.appendChild(tx);
+}
+
+function drawLabel(svg, label, x, y) {
+  let w = 12;
+  for (const ch of label) w += /[\u4e00-\u9fa5（）／]/.test(ch) ? 13 : 7.5;
+  svg.appendChild(el('rect', { class:'lbl-bg', x:x-w/2, y:y-13, width:w, height:19, rx:6 }));
+  const tx = el('text', { class:'lbl', x, y, 'text-anchor':'middle' }); tx.textContent = label; svg.appendChild(tx);
+}
+
+function setup(svg, markerId) {
+  const defs = el('defs');
+  const m = el('marker', { id:markerId, markerWidth:9, markerHeight:9, refX:8, refY:4.5, orient:'auto' });
+  m.appendChild(el('path', { d:'M0,0 L9,4.5 L0,9 z', fill:'#94a3b8' }));
+  defs.appendChild(m); svg.appendChild(defs);
+}
+
+const build = document.getElementById('svgBuild');
+setup(build, 'arrowBuild');
+['doc','chunk','ent','alias','rel'].forEach(k => drawTable(build, tables[k]));
+drawEdge(build, 'M 220 360 L 220 410', 'id = doc_id', 300, 394);
+drawEdge(build, 'M 640 300 L 640 410', 'id = entity_id', 730, 380);
+drawEdge(build, 'M 380 200 L 480 200', 'id ∈ doc_ids', 432, 184);
+drawEdge(build, 'M 380 440 C 600 370, 730 330, 900 250', 'id = chunk_id', 640, 340, true);
+drawEdge(build, 'M 800 150 C 850 160, 875 200, 900 230', '', 0, 0, true);
+drawLabel(build, 'id = src_id', 850, 172);
+drawLabel(build, 'id = dst_id', 850, 196);
+drawEdge(build, 'M 220 595 L 220 650 L 1060 650 L 1060 390', 'id = doc_id（溯源）', 640, 642, true);
+
+const query = document.getElementById('svgQuery');
+setup(query, 'arrowQuery');
+['run','log','chunkMini','entMini'].forEach(k => drawTable(query, tables[k]));
+drawEdge(query, 'M 400 190 L 520 190', 'id = run_id', 462, 172);
+drawEdge(query, 'M 860 130 C 900 130, 920 130, 960 130', 'ref_id → chunk', 900, 112, true, 'arrowQuery');
+drawEdge(query, 'M 860 230 C 900 250, 920 310, 960 330', 'ref_id → entity', 900, 284, true, 'arrowQuery');
+</script>
+<footer>参照两张系统截图与 database-topology-easy.html 生成 · 数据来自本地 Postgres 与 Neo4j 只读查询</footer>
+</div>
+<script>
+(function(){
+
+/* ---------- 真实 Neo4j 数据（只读查询，2026-12-06） ---------- */
+const GNODES=[
+["ai 应用工程师","Concept",7],["星海科技","Org",6],["rrf","Concept",5],["rerank","Concept",4],
+["三级对齐策略","Concept",4],["优秀答案","Concept",4],["智能客服系统","Product",4],["知识图谱","Concept",4],
+["纯向量检索","Concept",4],["bge-m3","Product",3],["graph rag","Concept",3],["neo4j","Product",3],
+["三元组","Concept",3],["向量检索","Concept",3],["图检索","Concept",3],["智能客服团队","Org",3],
+["检索链路","Concept",3],["知识图谱建模能力","Concept",3],["1024维向量","Other",2],["bge-reranker-v2-m3","Product",2],
+["pgvector","Product",2],["rag 链路设计能力","Concept",2],["reciprocal rank fusion","Concept",2],["人工抽检","Concept",2],
+["关系库","Other",2],["别名审计表","Concept",2],["向量相似度阈值 0.92","Metric",2],["大模型","Concept",2],
+["子图","Concept",2],["客服","Concept",2],["工程落地能力","Concept",2],["归一化名称","Concept",2],
+["技术负责人","Person",2],["文档","Concept",2],["物流时效","Concept",2],["电商 saas","Product",2],
+["端到端延迟","Metric",2],["答案忠实度","Metric",2],["置信度阈值","Metric",2],["评测意识","Concept",2],
+["退货政策","Policy",2],["面试官","Person",2],["多跳问题","Concept",1],["实体对齐","Concept",1]
+];
+const GEDGES=[
+["星海科技","PRODUCES","智能客服系统"],["星海科技","PRODUCES","电商 saas"],["纯向量检索","PART_OF","智能客服系统"],
+["纯向量检索","USES","pgvector"],["纯向量检索","USES","bge-m3"],["bge-m3","PRODUCES","1024维向量"],
+["知识图谱","PART_OF","智能客服系统"],["知识图谱","DEPENDS_ON","大模型"],["知识图谱","USES","neo4j"],
+["graph rag","USES","rerank"],["退货政策","DEPENDS_ON","物流时效"],["客服","USES","neo4j"],
+["图检索","PART_OF","检索链路"],["向量检索","PART_OF","检索链路"],["rrf","DEPENDS_ON","向量检索"],
+["rrf","RELATES_TO","bge-reranker-v2-m3"],["rrf","DEPENDS_ON","图检索"],["rrf","DEFINED_AS","reciprocal rank fusion"],
+["三级对齐策略","USES","关系库"],["三级对齐策略","USES","归一化名称"],["三级对齐策略","USES","向量相似度阈值 0.92"],
+["rerank","CAUSES","端到端延迟"],["rerank","CAUSES","答案忠实度"],["ai 应用工程师","BELONGS_TO","智能客服团队"],
+["ai 应用工程师","DEPENDS_ON","技术负责人"],["ai 应用工程师","RELATES_TO","rag 链路设计能力"],
+["ai 应用工程师","RELATES_TO","工程落地能力"],["ai 应用工程师","RELATES_TO","评测意识"],
+["ai 应用工程师","RELATES_TO","知识图谱建模能力"],["智能客服团队","PART_OF","星海科技"],
+["知识图谱建模能力","RELATES_TO","三元组"],["面试官","RELATES_TO","三元组"],["子图","DEPENDS_ON","文档"],
+["人工抽检","PART_OF","优秀答案"],["置信度阈值","PART_OF","优秀答案"],["别名审计表","PART_OF","优秀答案"]
+];
+const TYPES={Concept:"#a78bfa",Org:"#10b981",Product:"#f59e0b",Policy:"#38bdf8",Other:"#94a3b8",Metric:"#f472b6",Person:"#60a5fa"};
+const NS="http://www.w3.org/2000/svg";
+function el(n,a={}){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+
+/* 黄金角布局：度数越高越靠中心，视觉上接近力导向图 */
+const pos={};
+GNODES.forEach(([name,type,deg],i)=>{
+  const r=64+Math.sqrt(i)*40, a=i*2.399963;
+  pos[name]={x:450+Math.cos(a)*r*1.15,y:320+Math.sin(a)*r*0.86};
+});
+const edgeLayer=document.getElementById("graphEdges"),nodeLayer=document.getElementById("graphNodes");
+GEDGES.forEach(([s,rel,t])=>{
+  if(!pos[s]||!pos[t])return;
+  const g=el("g",{class:"g-edge-wrap","data-s":s,"data-t":t});
+  const line=el("line",{class:"g-edge",x1:pos[s].x,y1:pos[s].y,x2:pos[t].x,y2:pos[t].y});
+  const title=el("title");title.textContent=`${s} — ${rel} → ${t}`;line.appendChild(title);
+  g.appendChild(line);edgeLayer.appendChild(g);
+});
+GNODES.forEach(([name,type,deg])=>{
+  const p=pos[name],g=el("g",{class:"g-node","data-id":name});
+  const c=el("circle",{cx:p.x,cy:p.y,r:4.5+deg*1.15,fill:TYPES[type]});
+  const t=el("title");t.textContent=`${name} · ${type} · 度 ${deg}`;c.appendChild(t);g.appendChild(c);
+  const lab=el("text",{class:"g-label",x:p.x,y:p.y+4.5+deg*1.15+11});lab.textContent=name;g.appendChild(lab);
+  nodeLayer.appendChild(g);
+});
+document.getElementById("graphLegend").innerHTML=Object.entries(TYPES).map(([k,v])=>
+  `<span><i style="background:${v}"></i>${k}</span>`).join("");
+document.getElementById("graphSvg").addEventListener("mouseover",ev=>{
+  const node=ev.target.closest(".g-node");if(!node)return;
+  const id=node.dataset.id;
+  document.querySelectorAll(".g-node").forEach(n=>n.style.opacity=(n.dataset.id===id||GEDGES.some(e=>(e[0]===id&&e[2]===n.dataset.id)||(e[2]===id&&e[0]===n.dataset.id)))?1:.22);
+  document.querySelectorAll(".g-edge-wrap").forEach(e=>e.style.opacity=(e.dataset.s===id||e.dataset.t===id)?1:.12);
+});
+document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
+  if(!ev.target.closest(".g-node"))return;
+  document.querySelectorAll(".g-node,.g-edge-wrap").forEach(e=>e.style.opacity="");
+});
+
+})();
+</script>
+<script>
+(function(){
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}) => {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+};
+
+const F = (name, type, mark = '') => ({ name, type, mark });
+const tables = {
+  doc: { name:'documents', nick:'原始文档', cls:'blue', x:60, y:60, w:320, fields:[
+    F('id','text','PK'), F('title','text'), F('source','text'), F('content','text'),
+    F('char_count','integer'), F('chunk_count','integer'), F('entity_count','integer'),
+    F('relation_count','integer'), F('status','text'), F('error','text'),
+    F('meta','jsonb','JSON'), F('created_at','timestamptz'), F('updated_at','timestamptz')
+  ]},
+  chunk: { name:'chunks', nick:'文档切片', cls:'blue', x:60, y:410, w:320, fields:[
+    F('id','text','PK'), F('doc_id','text','FK'), F('ord','integer'), F('content','text'),
+    F('char_count','integer'), F('embedding','vector(1024)','VEC'), F('created_at','timestamptz')
+  ]},
+  ent: { name:'entities', nick:'知识实体', cls:'green', x:480, y:60, w:320, fields:[
+    F('id','text','PK'), F('name','text'), F('canonical','text','UK'), F('type','text'),
+    F('description','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer'),
+    F('doc_ids','text[]','ARR'), F('created_at','timestamptz'), F('updated_at','timestamptz')
+  ]},
+  alias: { name:'entity_aliases', nick:'实体别名', cls:'green', x:480, y:410, w:320, fields:[
+    F('alias','text','PK'), F('entity_id','text','FK'), F('sim','real'), F('created_at','timestamptz')
+  ]},
+  rel: { name:'relations', nick:'实体关系', cls:'green', x:900, y:170, w:320, fields:[
+    F('id','text','PK'), F('src_id','text'), F('dst_id','text'), F('rel_type','text'),
+    F('description','text'), F('weight','real'), F('doc_id','text'), F('chunk_id','text'),
+    F('created_at','timestamptz')
+  ]},
+  run: { name:'runs', nick:'执行记录', cls:'orange', x:60, y:70, w:340, fields:[
+    F('id','text','PK'), F('kind','text'), F('status','text'), F('question','text'), F('answer','text'),
+    F('latency_ms','integer'), F('prompt_tokens','integer'), F('completion_tokens','integer'),
+    F('trace','jsonb','JSON'), F('result','jsonb','JSON'), F('created_at','timestamptz')
+  ]},
+  log: { name:'retrieval_logs', nick:'召回记录', cls:'orange', x:520, y:70, w:340, fields:[
+    F('id','text','PK'), F('run_id','text','FK'), F('channel','text'), F('ref_id','text'),
+    F('rank','integer'), F('score','real'), F('payload','jsonb','JSON')
+  ]},
+  chunkMini: { name:'chunks', nick:'被召回对象 A', cls:'blue', x:960, y:50, w:230, fields:[
+    F('id','text','PK'), F('doc_id','text','FK'), F('content','text'), F('embedding','vector(1024)','VEC'), F('ord','integer')
+  ]},
+  entMini: { name:'entities', nick:'被召回对象 B', cls:'green', x:960, y:260, w:230, fields:[
+    F('id','text','PK'), F('canonical','text','UK'), F('type','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer')
+  ]}
+};
+
+function drawTable(svg, t) {
+  const h = 38 + t.fields.length * 18 + 14;
+  const g = el('g', { class: 'tbl ' + t.cls });
+  g.appendChild(el('rect', { class:'bg', x:t.x, y:t.y, width:t.w, height:h, rx:14 }));
+  const bar = el('path', {
+    class:'bar',
+    d:`M ${t.x} ${t.y+14} Q ${t.x} ${t.y} ${t.x+14} ${t.y} H ${t.x+t.w-14} Q ${t.x+t.w} ${t.y} ${t.x+t.w} ${t.y+14} V ${t.y+38} H ${t.x} Z`
+  });
+  g.appendChild(bar);
+  const tn = el('text', { class:'tn', x:t.x+16, y:t.y+25 }); tn.textContent = t.name; g.appendChild(tn);
+  const nk = el('text', { class:'nk', x:t.x+t.w-14, y:t.y+25, 'text-anchor':'end' }); nk.textContent = t.nick; g.appendChild(nk);
+  t.fields.forEach((f, i) => {
+    const y = t.y + 56 + i * 18;
+    let fx = t.x + 16;
+    if (f.mark) {
+      g.appendChild(el('rect', { class:'bd '+f.mark, x:fx, y:y-11, width:26, height:14, rx:4 }));
+      const b = el('text', { class:'bd '+f.mark, x:fx+13, y:y }); b.textContent = f.mark; g.appendChild(b);
+      fx += 34;
+    }
+    const fl = el('text', { class:'fl', x:fx, y }); fl.textContent = f.name; g.appendChild(fl);
+    const ty = el('text', { class:'ty', x:t.x+t.w-12, y }); ty.textContent = f.type; g.appendChild(ty);
+  });
+  svg.appendChild(g);
+}
+
+function drawEdge(svg, d, label, x, y, dash = false, marker = 'arrowBuild') {
+  svg.appendChild(el('path', { d, class: 'edge' + (dash ? ' dash' : ''), 'marker-end': `url(#${marker})` }));
+  if (!label) return;
+  let w = 12;
+  for (const ch of label) w += /[\u4e00-\u9fa5（）／]/.test(ch) ? 13 : 7.5;
+  svg.appendChild(el('rect', { class:'lbl-bg', x:x-w/2, y:y-13, width:w, height:19, rx:6 }));
+  const tx = el('text', { class:'lbl', x, y, 'text-anchor':'middle' }); tx.textContent = label; svg.appendChild(tx);
+}
+
+function drawLabel(svg, label, x, y) {
+  let w = 12;
+  for (const ch of label) w += /[\u4e00-\u9fa5（）／]/.test(ch) ? 13 : 7.5;
+  svg.appendChild(el('rect', { class:'lbl-bg', x:x-w/2, y:y-13, width:w, height:19, rx:6 }));
+  const tx = el('text', { class:'lbl', x, y, 'text-anchor':'middle' }); tx.textContent = label; svg.appendChild(tx);
+}
+
+function setup(svg, markerId) {
+  const defs = el('defs');
+  const m = el('marker', { id:markerId, markerWidth:9, markerHeight:9, refX:8, refY:4.5, orient:'auto' });
+  m.appendChild(el('path', { d:'M0,0 L9,4.5 L0,9 z', fill:'#94a3b8' }));
+  defs.appendChild(m); svg.appendChild(defs);
+}
+
+const build = document.getElementById('svgBuild');
+setup(build, 'arrowBuild');
+['doc','chunk','ent','alias','rel'].forEach(k => drawTable(build, tables[k]));
+drawEdge(build, 'M 220 360 L 220 410', 'id = doc_id', 300, 394);
+drawEdge(build, 'M 640 300 L 640 410', 'id = entity_id', 730, 380);
+drawEdge(build, 'M 380 200 L 480 200', 'id ∈ doc_ids', 432, 184);
+drawEdge(build, 'M 380 440 C 600 370, 730 330, 900 250', 'id = chunk_id', 640, 340, true);
+drawEdge(build, 'M 800 150 C 850 160, 875 200, 900 230', '', 0, 0, true);
+drawLabel(build, 'id = src_id', 850, 172);
+drawLabel(build, 'id = dst_id', 850, 196);
+drawEdge(build, 'M 220 595 L 220 650 L 1060 650 L 1060 390', 'id = doc_id（溯源）', 640, 642, true);
+
+const query = document.getElementById('svgQuery');
+setup(query, 'arrowQuery');
+['run','log','chunkMini','entMini'].forEach(k => drawTable(query, tables[k]));
+drawEdge(query, 'M 400 190 L 520 190', 'id = run_id', 462, 172);
+drawEdge(query, 'M 860 130 C 900 130, 920 130, 960 130', 'ref_id → chunk', 900, 112, true, 'arrowQuery');
+drawEdge(query, 'M 860 230 C 900 250, 920 310, 960 330', 'ref_id → entity', 900, 284, true, 'arrowQuery');
+
+})();
 </script>
 </body>
 </html>
