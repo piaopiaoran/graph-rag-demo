@@ -126,6 +126,19 @@ export interface Health {
   };
 }
 
+export interface DocChunk {
+  id: string;
+  ord: number;
+  content: string;
+  char_count: number;
+}
+
+export interface DocDetail extends DocRow {
+  content: string;
+  updated_at?: string;
+  chunks: DocChunk[];
+}
+
 export interface DocRow {
   id: string;
   title: string;

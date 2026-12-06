@@ -5,18 +5,28 @@ import Playground from "./views/Playground";
 import Ingest from "./views/Ingest";
 import Explorer from "./views/Explorer";
 import Explainer from "./views/Explainer";
+import Topology from "./views/Topology";
 
-type Tab = "playground" | "ingest" | "explorer" | "explainer";
+type Tab = "playground" | "ingest" | "explorer" | "topology" | "explainer";
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "playground", label: "问答链路" },
   { key: "ingest", label: "建图" },
   { key: "explorer", label: "图谱" },
+  { key: "topology", label: "拓扑" },
   { key: "explainer", label: "讲解" },
 ];
 
+const TAB_KEYS: Tab[] = ["playground", "ingest", "explorer", "topology", "explainer"];
+
+/** 从 URL hash 读取当前页签，便于分享深链（#explorer / #explainer）。 */
+function readTabFromHash(): Tab {
+  const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0] as Tab;
+  return TAB_KEYS.includes(raw) ? raw : "playground";
+}
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>("playground");
+  const [tab, setTab] = useState<Tab>(readTabFromHash);
   const [health, setHealth] = useState<Health | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -31,7 +41,12 @@ export default function App() {
   useEffect(() => {
     void refreshHealth();
     const timer = setInterval(() => void refreshHealth(), 30_000);
-    return () => clearInterval(timer);
+    const onHash = () => setTab(readTabFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("hashchange", onHash);
+    };
   }, [refreshHealth]);
 
   const handleSeed = async () => {
@@ -65,7 +80,10 @@ export default function App() {
             <button
               key={t.key}
               className={`tab ${tab === t.key ? "active" : ""}`}
-              onClick={() => setTab(t.key)}
+              onClick={() => {
+                setTab(t.key);
+                window.location.hash = `#${t.key}`;
+              }}
             >
               {t.label}
             </button>
@@ -115,6 +133,7 @@ export default function App() {
         {tab === "playground" && <Playground onNeedSeed={() => void handleSeed()} />}
         {tab === "ingest" && <Ingest />}
         {tab === "explorer" && <Explorer />}
+        {tab === "topology" && <Topology />}
         {tab === "explainer" && <Explainer />}
       </main>
     </div>

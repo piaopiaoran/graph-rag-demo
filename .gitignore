@@ -10,4 +10,4 @@ data/
 .DS_Store
 *.log
 .pytest_cache/
-.ruff_cache/
+.ruff_cache/.workbuddy/

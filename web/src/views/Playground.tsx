@@ -3,6 +3,7 @@ import AnswerCard from "../components/AnswerCard";
 import EvidenceList from "../components/EvidenceList";
 import GraphCanvas from "../components/GraphCanvas";
 import PipelineTrace from "../components/PipelineTrace";
+import SourceModal from "../components/SourceModal";
 import { streamQuery } from "../lib/api";
 import type { QueryResult, TraceItem } from "../lib/types";
 
@@ -23,6 +24,7 @@ export default function Playground({ onNeedSeed }: { onNeedSeed: () => void }) {
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [source, setSource] = useState<{ docId: string; chunkId?: string } | null>(null);
 
   const ask = async () => {
     if (loading) return;
@@ -158,7 +160,11 @@ export default function Playground({ onNeedSeed }: { onNeedSeed: () => void }) {
       </div>
 
       <div className="stack">
-        <AnswerCard result={result} loading={loading} />
+        <AnswerCard
+          result={result}
+          loading={loading}
+          onOpenSource={(docId, chunkId) => setSource({ docId, chunkId })}
+        />
 
         {result && result.graph.nodes.length > 0 && (
           <div className="card">
@@ -183,8 +189,20 @@ export default function Playground({ onNeedSeed }: { onNeedSeed: () => void }) {
           </div>
         )}
 
-        {result && <EvidenceList items={result.evidence} />}
+        {result && (
+          <EvidenceList
+            items={result.evidence}
+            onOpenSource={(docId, chunkId) => setSource({ docId, chunkId })}
+          />
+        )}
       </div>
+      {source && (
+        <SourceModal
+          docId={source.docId}
+          chunkId={source.chunkId}
+          onClose={() => setSource(null)}
+        />
+      )}
     </div>
   );
 }

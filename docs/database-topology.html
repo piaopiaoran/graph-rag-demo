@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>graph_rag_demo · 全链路拓扑（系统 + 数据库 + 图谱）</title>
+<style>
+  :root{
+    --bg:#f6f8fc; --card:#fff; --ink:#1f2937; --sub:#64748b; --line:#e6ebf2;
+    --blue:#2563eb; --blue-bg:#eef4ff;
+    --purple:#7c3aed; --purple-bg:#f3eefe;
+    --green:#059669; --green-bg:#ecfdf5;
+    --orange:#d97706; --orange-bg:#fff7ed;
+    --arrow:#94a3b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);padding:30px 24px 56px;line-height:1.6}
+  .wrap{max-width:1240px;margin:0 auto}
+  header{margin-bottom:20px}
+  h1{font-size:26px;font-weight:800;letter-spacing:.3px}
+  .lead{margin-top:9px;color:var(--sub);font-size:14.5px;max-width:1000px}
+  .lead b{color:var(--ink)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 20px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:12.5px;color:var(--sub)}
+  .stat b{color:var(--ink);margin-left:5px}
+
+  section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px 26px;margin-bottom:22px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .sec-head{display:flex;align-items:center;gap:13px;margin-bottom:17px}
+  .sec-no{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff;flex:none}
+  .sec-head.blue .sec-no{background:var(--blue)}
+  .sec-head.purple .sec-no{background:var(--purple)}
+  .sec-head.green .sec-no{background:var(--green)}
+  .sec-head.orange .sec-no{background:var(--orange)}
+  .sec-head h2{font-size:18px;font-weight:750}
+  .sec-head .sec-sub{font-size:12.5px;color:var(--sub)}
+
+  .canvas{background:#fbfcff;border:1px solid var(--line);border-radius:14px;padding:8px;overflow:auto}
+  svg{display:block;width:100%;min-width:1080px;height:auto}
+  .sys-title{font-size:13px;font-weight:750;fill:#1e293b}
+  .sys-sub{font-size:11px;fill:#64748b}
+  .sys-lbl{font-size:11.5px;fill:#475569;font-weight:650}
+  .sys-cap{font-size:11px;fill:#64748b}
+  .sys-box{fill:#fff;stroke:#bfdbfe;stroke-width:1.5}
+  .sys-box.g{fill:#fff;stroke:#a7f3d0;stroke-width:1.5}
+  .sys-box.o{fill:#fff7ed;stroke:#fdba74;stroke-width:1.5}
+  .sys-arrow{fill:none;stroke:#94a3b8;stroke-width:1.8}
+  .sys-dash{fill:none;stroke:#94a3b8;stroke-width:1.6;stroke-dasharray:5 5}
+
+  .cards{display:flex;flex-direction:column;gap:0}
+  .card{border:1.5px solid var(--line);border-radius:16px;padding:17px 19px;background:#fff}
+  .card.blue{border-color:#bfdbfe;background:var(--blue-bg)}
+  .card.purple{border-color:#ddd0fe;background:var(--purple-bg)}
+  .card.green{border-color:#a7f3d0;background:var(--green-bg)}
+  .card .tname{font-size:15px;font-weight:800;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .card .nick{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:#fff;color:var(--sub);border:1px solid var(--line)}
+  .card .say{margin-top:7px;font-size:14px}
+  .card .store{margin-top:8px;font-size:12.5px;color:#475569}
+  .card .store li{margin:3px 0 3px 18px}
+  .keys{margin-top:9px;display:flex;flex-wrap:wrap;gap:7px}
+  .key{font-size:11px;font-weight:600;padding:3px 9px;border-radius:8px;background:#fff;border:1px solid var(--line)}
+  .key.pk{color:#1d4ed8;border-color:#bfdbfe}
+  .key.fk{color:#7c3aed;border-color:#ddd0fe}
+  .key.tag{color:#047857;border-color:#a7f3d0}
+
+  .arrow{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0}
+  .arrow .line{width:2px;height:20px;background:var(--arrow)}
+  .arrow .tri{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid var(--arrow)}
+  .arrow .rel{font-size:12px;font-weight:700;color:#475569;background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 11px;margin:2px 0}
+  .mini{display:flex;align-items:stretch;gap:13px;flex-wrap:wrap}
+  .mini .card{flex:1;min-width:210px}
+  .mini-link{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:115px;gap:4px}
+  .mini-link .mid{font-size:11.5px;font-weight:700;color:var(--purple)}
+  .mini-link .line{font-size:20px;color:var(--purple)}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td code{background:#f1f5f9;padding:1px 6px;border-radius:5px;font-size:12px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+  .dot.b{background:var(--blue)} .dot.p{background:var(--purple)} .dot.g{background:var(--green)}
+  .legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:12.5px;color:var(--sub)}
+  .note{margin-top:14px;font-size:12.5px;color:var(--sub);line-height:1.8}
+  .note b{color:var(--ink)}
+
+  .dark{background:#0f172a;border-color:#1e293b;padding:20px 22px}
+  .dark .sec-head h2{color:#e2e8f0}
+  .dark .sec-head .sec-sub{color:#94a3b8}
+  .dark .sec-head.blue .sec-no{background:#2563eb}
+  .dark svg{min-width:900px}
+  .g-edge{stroke:#475569;stroke-width:1;opacity:.5}
+  .g-label{font-size:8.5px;fill:#94a3b8;text-anchor:middle}
+  .g-node{cursor:pointer}
+  .g-node circle{stroke:#0f172a;stroke-width:1.5}
+  .g-node:hover circle{stroke:#e2e8f0;stroke-width:2}
+  .g-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .g-legend span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#cbd5e1;background:#1e293b;border:1px solid #334155;border-radius:999px;padding:3px 10px}
+  .g-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .dark-note{font-size:12px;color:#94a3b8;margin-top:11px}
+  footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>graph_rag_demo · 全链路拓扑（系统 + 数据库 + 图谱）</h1>
+  <p class="lead">
+    把三张图叠在一起看：<b>最上面</b>是请求怎么流（学习者 → 前端 → API → 三个存储），
+    <b>中间</b>是 PostgreSQL 七张表怎么存，<b>最下面</b>是 Neo4j 里真实长出来的图谱长什么样。
+    数据库部分的卡片沿用通俗图解的读法。
+  </p>
+</header>
+
+<div class="stats">
+  <span class="stat">存储<b>3 个</b></span>
+  <span class="stat">PG 表<b>7 张</b></span>
+  <span class="stat">Neo4j 实体<b>44 个</b></span>
+  <span class="stat">Neo4j 关系<b>36 条</b></span>
+</div>
+
+<!-- ① 系统全景 -->
+<section>
+  <div class="sec-head blue">
+    <div class="sec-no">1</div>
+    <div><h2>系统全景：请求怎么流</h2><div class="sec-sub">对应第一张参考图：API 分三路，Redis 限流、PG 存事实、Neo4j 做图谱读模型</div></div>
+  </div>
+  <div class="canvas">
+    <svg viewBox="0 0 1300 950" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="sa" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#94a3b8"/></marker>
+      </defs>
+
+      <!-- 顶部三层 -->
+      <rect x="570" y="20" width="160" height="52" rx="26" fill="#e0f2fe" stroke="#7dd3fc"/>
+      <text x="650" y="52" text-anchor="middle" class="sys-title">学习者 / 用户</text>
+      <line x1="650" y1="72" x2="650" y2="101" class="sys-arrow" marker-end="url(#sa)"/>
+
+      <rect x="555" y="105" width="190" height="56" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+      <text x="650" y="139" text-anchor="middle" class="sys-title">React + Vite 前端</text>
+      <line x1="650" y1="161" x2="650" y2="191" class="sys-arrow" marker-end="url(#sa)"/>
+
+      <rect x="525" y="195" width="250" height="60" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+      <text x="650" y="232" text-anchor="middle" class="sys-title">Node.js + Express API</text>
+
+      <!-- API 扇出 -->
+      <path d="M 545 255 C 440 290, 310 310, 225 350" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="330" y="298" class="sys-lbl">限流检查</text>
+
+      <path d="M 630 255 C 690 290, 770 305, 845 330" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="760" y="296" class="sys-lbl">写入事实数据</text>
+
+      <path d="M 680 255 C 780 300, 900 310, 1040 330" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="910" y="297" class="sys-lbl">向量召回</text>
+      <text x="1060" y="316" class="sys-lbl">实体向量召回</text>
+
+      <path d="M 560 255 C 420 430, 300 580, 240 695" class="sys-arrow" marker-end="url(#sa)"/>
+      <path d="M 610 255 C 530 430, 490 580, 430 695" class="sys-arrow" marker-end="url(#sa)"/>
+
+      <!-- Redis -->
+      <rect x="60" y="350" width="330" height="160" rx="18" fill="#fff7ed" stroke="#fdba74" stroke-width="1.6"/>
+      <text x="80" y="378" class="sys-title" fill="#9a3412">⚡ Redis（缓存 / 限流）</text>
+      <rect x="88" y="408" width="274" height="72" rx="12" class="sys-box o"/>
+      <text x="225" y="438" text-anchor="middle" class="sys-title">IP 固定窗口计数器</text>
+      <text x="225" y="459" text-anchor="middle" class="sys-sub">60 requests / min</text>
+
+      <!-- PostgreSQL -->
+      <rect x="430" y="330" width="810" height="330" rx="18" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.6"/>
+      <text x="452" y="358" class="sys-title" fill="#1e40af">PostgreSQL + pgvector（事实数据库）</text>
+
+      <rect x="450" y="400" width="170" height="72" rx="12" class="sys-box"/>
+      <text x="535" y="426" text-anchor="middle" class="sys-title">runs</text>
+      <text x="535" y="448" text-anchor="middle" class="sys-sub">问答 / 链路记录</text>
+      <line x1="535" y1="472" x2="535" y2="504" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="572" y="492" class="sys-cap">1:N</text>
+      <rect x="450" y="510" width="170" height="80" rx="12" class="sys-box"/>
+      <text x="535" y="538" text-anchor="middle" class="sys-title">retrieval_logs</text>
+      <text x="535" y="558" text-anchor="middle" class="sys-sub">召回排名 / RRF / 精排</text>
+
+      <rect x="650" y="400" width="170" height="72" rx="12" class="sys-box"/>
+      <text x="735" y="426" text-anchor="middle" class="sys-title">entities</text>
+      <text x="735" y="448" text-anchor="middle" class="sys-sub">实体镜像 + 向量</text>
+      <line x1="735" y1="472" x2="735" y2="504" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="772" y="492" class="sys-cap">1:N</text>
+      <rect x="650" y="510" width="170" height="80" rx="12" class="sys-box"/>
+      <text x="735" y="538" text-anchor="middle" class="sys-title">entity_aliases</text>
+      <text x="735" y="558" text-anchor="middle" class="sys-sub">实体别名</text>
+
+      <rect x="850" y="400" width="170" height="72" rx="12" class="sys-box"/>
+      <text x="935" y="426" text-anchor="middle" class="sys-title">documents</text>
+      <text x="935" y="448" text-anchor="middle" class="sys-sub">原始文档</text>
+      <line x1="935" y1="472" x2="935" y2="504" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="972" y="492" class="sys-cap">1:N</text>
+      <rect x="850" y="510" width="170" height="80" rx="12" class="sys-box"/>
+      <text x="935" y="538" text-anchor="middle" class="sys-title">chunks</text>
+      <text x="935" y="558" text-anchor="middle" class="sys-sub">文本分块 + 1024 维向量</text>
+
+      <rect x="1050" y="400" width="170" height="112" rx="12" class="sys-box"/>
+      <text x="1135" y="430" text-anchor="middle" class="sys-title">relations</text>
+      <text x="1135" y="452" text-anchor="middle" class="sys-sub">关系事实 + 出处</text>
+      <text x="1135" y="476" text-anchor="middle" class="sys-sub">src / dst → entities</text>
+
+      <text x="452" y="635" class="sys-cap">3 条真外键：chunks.doc_id · entity_aliases.entity_id · retrieval_logs.run_id（均 ON DELETE CASCADE）</text>
+
+      <!-- PG -> Neo4j 同步 -->
+      <path d="M 470 660 C 520 688, 580 690, 625 700" class="sys-dash" marker-end="url(#sa)"/>
+      <text x="548" y="686" class="sys-lbl">PG → Neo4j 数据同步</text>
+
+      <!-- Neo4j -->
+      <rect x="60" y="700" width="620" height="220" rx="18" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6"/>
+      <text x="80" y="730" class="sys-title" fill="#065f46">Neo4j（图数据库 / 读模型）</text>
+
+      <rect x="100" y="770" width="150" height="50" rx="12" class="sys-box g"/>
+      <text x="175" y="801" text-anchor="middle" class="sys-title">Document 节点</text>
+      <rect x="300" y="770" width="150" height="50" rx="12" class="sys-box g"/>
+      <text x="375" y="801" text-anchor="middle" class="sys-title">Chunk 节点</text>
+      <rect x="200" y="850" width="150" height="50" rx="12" class="sys-box g"/>
+      <text x="275" y="881" text-anchor="middle" class="sys-title">Entity 节点</text>
+      <rect x="420" y="850" width="190" height="50" rx="12" class="sys-box g"/>
+      <text x="515" y="881" text-anchor="middle" class="sys-title">关系边 Relationship</text>
+
+      <line x1="250" y1="795" x2="296" y2="795" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="273" y="786" text-anchor="middle" class="sys-cap">包含</text>
+      <line x1="350" y1="820" x2="292" y2="850" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="337" y="839" text-anchor="middle" class="sys-cap">提及</text>
+      <line x1="420" y1="875" x2="354" y2="875" class="sys-arrow" marker-end="url(#sa)"/>
+      <text x="386" y="864" text-anchor="middle" class="sys-cap">指向 / 关联</text>
+
+      <!-- 这两条标签放在最后，避免被存储容器盖住 -->
+      <text x="240" y="590" class="sys-lbl">同源 ID 双写</text>
+      <text x="250" y="625" class="sys-lbl">图谱遍历 / 多跳查询</text>
+    </svg>
+  </div>
+  <div class="legend">
+    <span>实线 = 同步调用或数据写入</span>
+    <span>虚线 = 双写 / 数据同步</span>
+    <span>PG 存事实，Neo4j 存读模型；写入顺序固定 PG → Neo4j</span>
+  </div>
+</section>
+
+<!-- ② 数据库表怎么存（沿用 easy 版） -->
+<section>
+  <div class="sec-head purple">
+    <div class="sec-no">2</div>
+    <div><h2>中间这层：PostgreSQL 的 7 张表怎么存</h2><div class="sec-sub">沿用通俗图解的读法：文档怎么切 → 图谱怎么建 → 问答怎么留痕</div></div>
+  </div>
+
+  <div class="sec-head blue" style="margin-bottom:12px">
+    <div class="sec-no" style="width:30px;height:30px;font-size:14px">A</div>
+    <h2 style="font-size:15px">文档入库：一篇文档切成若干块</h2>
+  </div>
+  <div class="cards">
+    <div class="card blue">
+      <div><span class="tname">documents</span><span class="nick">原始文档 · 主表</span></div>
+      <div class="say">一篇进来的原文就记一行：标题、来源、正文，以及现在处理到哪一步。</div>
+      <ul class="store"><li>处理状态：待处理 / 进行中 / 完成 / 失败（出错原因也记在这）</li><li>统计这块文档切了多少块、抽出多少实体和关系</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key tag">meta 附加信息(jsonb)</span></div>
+    </div>
+    <div class="arrow"><span class="rel">1 篇文档 ──切成──▶ N 个分块</span><div class="line"></div><div class="tri"></div></div>
+    <div class="card blue">
+      <div><span class="tname">chunks</span><span class="nick">分块 · 带向量</span></div>
+      <div class="say">文档被切出来的一段段文字，每段都算好一个 1024 维向量，用来按语义找相似内容。</div>
+      <ul class="store"><li>块在原文里的先后序号、这段文字本身</li><li>向量 embedding（供向量召回）</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key fk">FK · doc_id → documents（删文档连带删块）</span></div>
+    </div>
+  </div>
+
+  <div class="sec-head purple" style="margin:22px 0 12px">
+    <div class="sec-no" style="width:30px;height:30px;font-size:14px">B</div>
+    <h2 style="font-size:15px">建图谱：实体、别名、关系</h2>
+  </div>
+  <div class="mini" style="margin-bottom:14px">
+    <div class="card purple">
+      <div><span class="tname">entities</span><span class="nick">实体 · 图谱节点</span></div>
+      <div class="say">抽出来的人、事、物等概念，是图谱里的一个「节点」。</div>
+      <ul class="store"><li>canonical：归一化后的标准名，全局唯一，靠它跨文档去重</li><li>类型、描述、被提到的次数、出现在哪些文档</li><li>带向量，用来判断两个说法是不是同一个实体</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key tag">canonical 唯一索引</span><span class="key tag">doc_ids 出处文档数组</span></div>
+    </div>
+    <div class="mini-link"><span class="mid">关系连线</span><span class="line">◀─▶</span><span class="mid">两头都指向实体</span></div>
+    <div class="card purple">
+      <div><span class="tname">relations</span><span class="nick">关系 · 图谱边</span></div>
+      <div class="say">两个实体之间的一条事实：A 以某种方式关联到 B。</div>
+      <ul class="store"><li>起点 src、终点 dst、关系类型、权重</li><li>出处：这句话来自哪篇文档、哪个分块（可回溯原文）</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key fk">src_id / dst_id → entities（逻辑引用）</span><span class="key fk">doc_id / chunk_id → 出处（逻辑引用）</span></div>
+    </div>
+  </div>
+  <div class="arrow"><span class="rel">1 个实体 ──有──▶ N 个别名（不同叫法）</span><div class="line"></div><div class="tri"></div></div>
+  <div class="card purple">
+    <div><span class="tname">entity_aliases</span><span class="nick">别名 · 对齐审计</span></div>
+    <div class="say">同一个实体在不同地方的叫法（别名），对应到标准实体上；记一下相似度，方便事后核查是怎么合并的。</div>
+    <div class="keys"><span class="key pk">PK · alias</span><span class="key fk">FK · entity_id → entities（删实体连带删别名）</span><span class="key tag">sim 相似度</span></div>
+  </div>
+
+  <div class="sec-head green" style="margin:22px 0 12px">
+    <div class="sec-no" style="width:30px;height:30px;font-size:14px">C</div>
+    <h2 style="font-size:15px">问答留痕：一次运行 + 召回明细</h2>
+  </div>
+  <div class="cards">
+    <div class="card green">
+      <div><span class="tname">runs</span><span class="nick">一次运行 · 主表</span></div>
+      <div class="say">跑一次问答、或跑一次建图，就记一行：问了什么、答了什么、花了多久、用了多少 token，整条链路过程可回放。</div>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key tag">kind：query 问答 / ingest 建图</span><span class="key tag">trace 链路回放(jsonb)</span></div>
+    </div>
+    <div class="arrow"><span class="rel">1 次运行 ──包含──▶ N 条召回明细</span><div class="line"></div><div class="tri"></div></div>
+    <div class="card green">
+      <div><span class="tname">retrieval_logs</span><span class="nick">召回明细</span></div>
+      <div class="say">这次运行里，每个通道分别捞回了哪些内容、排第几、打多少分。用来讲解向量召回、图谱扩展、RRF 融合和精排。</div>
+      <ul class="store"><li>通道 channel：vector 向量 / graph 图谱 / fused 融合 / rerank 精排</li><li>名次 rank、分数 score；ref_id 指向被召回的分块或实体</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key fk">FK · run_id → runs（删运行连带删明细）</span><span class="key fk">ref_id → chunk / entity（逻辑引用）</span></div>
+    </div>
+  </div>
+
+  <h2 style="font-size:15px;margin:22px 0 12px">一张表对照速查</h2>
+  <table>
+    <thead><tr><th style="width:12%">分组</th><th style="width:28%">表名</th><th style="width:20%">通俗叫法</th><th>一句话作用</th></tr></thead>
+    <tbody>
+      <tr><td><span class="dot b"></span>文档</td><td><code>documents</code></td><td>原始文档</td><td>存一篇原文和它的处理状态、计数</td></tr>
+      <tr><td><span class="dot b"></span>文档</td><td><code>chunks</code></td><td>分块 + 向量</td><td>文档切出的小段，带向量供语义检索</td></tr>
+      <tr><td><span class="dot p"></span>图谱</td><td><code>entities</code></td><td>实体 / 节点</td><td>抽出的概念，标准名唯一，跨文档去重</td></tr>
+      <tr><td><span class="dot p"></span>图谱</td><td><code>entity_aliases</code></td><td>别名</td><td>不同叫法对应到标准实体，可审计</td></tr>
+      <tr><td><span class="dot p"></span>图谱</td><td><code>relations</code></td><td>关系 / 边</td><td>两实体间的一条事实，带出处可回溯</td></tr>
+      <tr><td><span class="dot g"></span>留痕</td><td><code>runs</code></td><td>一次运行</td><td>一次问答 / 建图的完整 trace 与计量</td></tr>
+      <tr><td><span class="dot g"></span>留痕</td><td><code>retrieval_logs</code></td><td>召回明细</td><td>各通道召回的内容、名次与分数</td></tr>
+    </tbody>
+  </table>
+  <div class="legend">
+    <span><span class="key pk">PK</span> 主键</span>
+    <span><span class="key fk">FK</span> 外键 / 逻辑引用</span>
+    <span><span class="key tag">标签</span> 向量 / 唯一 / jsonb / 数组</span>
+  </div>
+  <p class="note">
+    <b>两种关联的区别：</b>标 <span class="key fk" style="font-size:11px">FK</span> 的是数据库强制外键，删主表会级联删除；
+    标「逻辑引用」的没有数据库约束，由代码保证一致，方便实体跨文档复用和重建。
+    <br><b>双写背景：</b>PG 存事实（事务、审计、统计、向量），Neo4j 存图谱读模型（多跳遍历）；写入顺序固定 PG → Neo4j，两侧 id 同源。
+  </p>
+</section>
+
+<!-- ③ 图谱读模型 -->
+<section class="dark">
+  <div class="sec-head blue">
+    <div class="sec-no">3</div>
+    <div><h2>下面这层：Neo4j 里的全局图谱</h2><div class="sec-sub">参照第二张参考图；节点与边取自本地 Neo4j 的真实数据</div></div>
+  </div>
+  <div class="canvas" style="background:#0b1220;border-color:#1e293b">
+    <svg id="graphSvg" viewBox="0 0 900 640" xmlns="http://www.w3.org/2000/svg">
+      <g id="graphEdges"></g><g id="graphNodes"></g>
+    </svg>
+  </div>
+  <div class="g-legend" id="graphLegend"></div>
+  <p class="dark-note">
+    全局图谱标题：<b style="color:#e2e8f0">取度最高的 44 个节点 · 点击选中查看邻居</b>。
+    这里用真实数据生成静态快照：44 个 Entity 节点、36 条 REL 边，节点越大表示度数越高；
+    悬停节点可高亮它的直接邻居，完整可交互版在应用 <code style="background:#1e293b;color:#cbd5e1">/#explorer</code>。
+  </p>
+</section>
+
+<footer>参照两张系统截图与 database-topology-easy.html 生成 · 数据来自本地 Postgres 与 Neo4j 只读查询</footer>
+</div>
+
+<script>
+/* ---------- 真实 Neo4j 数据（只读查询，2026-12-06） ---------- */
+const GNODES=[
+["ai 应用工程师","Concept",7],["星海科技","Org",6],["rrf","Concept",5],["rerank","Concept",4],
+["三级对齐策略","Concept",4],["优秀答案","Concept",4],["智能客服系统","Product",4],["知识图谱","Concept",4],
+["纯向量检索","Concept",4],["bge-m3","Product",3],["graph rag","Concept",3],["neo4j","Product",3],
+["三元组","Concept",3],["向量检索","Concept",3],["图检索","Concept",3],["智能客服团队","Org",3],
+["检索链路","Concept",3],["知识图谱建模能力","Concept",3],["1024维向量","Other",2],["bge-reranker-v2-m3","Product",2],
+["pgvector","Product",2],["rag 链路设计能力","Concept",2],["reciprocal rank fusion","Concept",2],["人工抽检","Concept",2],
+["关系库","Other",2],["别名审计表","Concept",2],["向量相似度阈值 0.92","Metric",2],["大模型","Concept",2],
+["子图","Concept",2],["客服","Concept",2],["工程落地能力","Concept",2],["归一化名称","Concept",2],
+["技术负责人","Person",2],["文档","Concept",2],["物流时效","Concept",2],["电商 saas","Product",2],
+["端到端延迟","Metric",2],["答案忠实度","Metric",2],["置信度阈值","Metric",2],["评测意识","Concept",2],
+["退货政策","Policy",2],["面试官","Person",2],["多跳问题","Concept",1],["实体对齐","Concept",1]
+];
+const GEDGES=[
+["星海科技","PRODUCES","智能客服系统"],["星海科技","PRODUCES","电商 saas"],["纯向量检索","PART_OF","智能客服系统"],
+["纯向量检索","USES","pgvector"],["纯向量检索","USES","bge-m3"],["bge-m3","PRODUCES","1024维向量"],
+["知识图谱","PART_OF","智能客服系统"],["知识图谱","DEPENDS_ON","大模型"],["知识图谱","USES","neo4j"],
+["graph rag","USES","rerank"],["退货政策","DEPENDS_ON","物流时效"],["客服","USES","neo4j"],
+["图检索","PART_OF","检索链路"],["向量检索","PART_OF","检索链路"],["rrf","DEPENDS_ON","向量检索"],
+["rrf","RELATES_TO","bge-reranker-v2-m3"],["rrf","DEPENDS_ON","图检索"],["rrf","DEFINED_AS","reciprocal rank fusion"],
+["三级对齐策略","USES","关系库"],["三级对齐策略","USES","归一化名称"],["三级对齐策略","USES","向量相似度阈值 0.92"],
+["rerank","CAUSES","端到端延迟"],["rerank","CAUSES","答案忠实度"],["ai 应用工程师","BELONGS_TO","智能客服团队"],
+["ai 应用工程师","DEPENDS_ON","技术负责人"],["ai 应用工程师","RELATES_TO","rag 链路设计能力"],
+["ai 应用工程师","RELATES_TO","工程落地能力"],["ai 应用工程师","RELATES_TO","评测意识"],
+["ai 应用工程师","RELATES_TO","知识图谱建模能力"],["智能客服团队","PART_OF","星海科技"],
+["知识图谱建模能力","RELATES_TO","三元组"],["面试官","RELATES_TO","三元组"],["子图","DEPENDS_ON","文档"],
+["人工抽检","PART_OF","优秀答案"],["置信度阈值","PART_OF","优秀答案"],["别名审计表","PART_OF","优秀答案"]
+];
+const TYPES={Concept:"#a78bfa",Org:"#10b981",Product:"#f59e0b",Policy:"#38bdf8",Other:"#94a3b8",Metric:"#f472b6",Person:"#60a5fa"};
+const NS="http://www.w3.org/2000/svg";
+function el(n,a={}){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+
+/* 黄金角布局：度数越高越靠中心，视觉上接近力导向图 */
+const pos={};
+GNODES.forEach(([name,type,deg],i)=>{
+  const r=64+Math.sqrt(i)*40, a=i*2.399963;
+  pos[name]={x:450+Math.cos(a)*r*1.15,y:320+Math.sin(a)*r*0.86};
+});
+const edgeLayer=document.getElementById("graphEdges"),nodeLayer=document.getElementById("graphNodes");
+GEDGES.forEach(([s,rel,t])=>{
+  if(!pos[s]||!pos[t])return;
+  const g=el("g",{class:"g-edge-wrap","data-s":s,"data-t":t});
+  const line=el("line",{class:"g-edge",x1:pos[s].x,y1:pos[s].y,x2:pos[t].x,y2:pos[t].y});
+  const title=el("title");title.textContent=`${s} — ${rel} → ${t}`;line.appendChild(title);
+  g.appendChild(line);edgeLayer.appendChild(g);
+});
+GNODES.forEach(([name,type,deg])=>{
+  const p=pos[name],g=el("g",{class:"g-node","data-id":name});
+  const c=el("circle",{cx:p.x,cy:p.y,r:4.5+deg*1.15,fill:TYPES[type]});
+  const t=el("title");t.textContent=`${name} · ${type} · 度 ${deg}`;c.appendChild(t);g.appendChild(c);
+  const lab=el("text",{class:"g-label",x:p.x,y:p.y+4.5+deg*1.15+11});lab.textContent=name;g.appendChild(lab);
+  nodeLayer.appendChild(g);
+});
+document.getElementById("graphLegend").innerHTML=Object.entries(TYPES).map(([k,v])=>
+  `<span><i style="background:${v}"></i>${k}</span>`).join("");
+document.getElementById("graphSvg").addEventListener("mouseover",ev=>{
+  const node=ev.target.closest(".g-node");if(!node)return;
+  const id=node.dataset.id;
+  document.querySelectorAll(".g-node").forEach(n=>n.style.opacity=(n.dataset.id===id||GEDGES.some(e=>(e[0]===id&&e[2]===n.dataset.id)||(e[2]===id&&e[0]===n.dataset.id)))?1:.22);
+  document.querySelectorAll(".g-edge-wrap").forEach(e=>e.style.opacity=(e.dataset.s===id||e.dataset.t===id)?1:.12);
+});
+document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
+  if(!ev.target.closest(".g-node"))return;
+  document.querySelectorAll(".g-node,.g-edge-wrap").forEach(e=>e.style.opacity="");
+});
+</script>
+</body>
+</html>

@@ -5,6 +5,8 @@ interface Props {
   items: Evidence[];
   title?: string;
   subtitle?: string;
+  /** 有 docId 的证据可以回看原文（path 证据只存在于图谱里，没有正文） */
+  onOpenSource?: (docId: string, chunkId?: string) => void;
 }
 
 const channelClass: Record<Evidence["channel"], string> = {
@@ -14,7 +16,7 @@ const channelClass: Record<Evidence["channel"], string> = {
   fused: "warn",
 };
 
-export default function EvidenceList({ items, title = "召回证据", subtitle }: Props) {
+export default function EvidenceList({ items, title = "召回证据", subtitle, onOpenSource }: Props) {
   const max = Math.max(...items.map((i) => i.score), 0.0001);
   return (
     <div className="card">
@@ -27,7 +29,16 @@ export default function EvidenceList({ items, title = "召回证据", subtitle }
 
       <div className="scroll">
         {items.map((it, i) => (
-          <div className="evidence" key={`${it.id}-${i}`}>
+          <div
+            className={`evidence ${it.docId && onOpenSource ? "clickable" : ""}`}
+            key={`${it.id}-${i}`}
+            onClick={
+              it.docId && onOpenSource
+                ? () => onOpenSource(it.docId as string, it.id)
+                : undefined
+            }
+            title={it.docId && onOpenSource ? "点开原文，定位到这一段" : undefined}
+          >
             <div className="evidence-head">
               <span className="evidence-idx">E{i + 1}</span>
               <span className={`chip ${channelClass[it.channel]}`}>{evidenceLabel[it.channel]}</span>
@@ -40,6 +51,16 @@ export default function EvidenceList({ items, title = "召回证据", subtitle }
                     .join(" · ")}
                 </span>
               )}
+              {it.docId && onOpenSource && (
+                <button
+                  className="chip link"
+                  onClick={() => onOpenSource(it.docId as string, it.id)}
+                  title="打开原文，并高亮这段"
+                >
+                  原文 ↗
+                </button>
+              )}
+              {!it.docId && it.channel === "path" && <span className="chip muted">图谱事实</span>}
             </div>
             <div className="evidence-text">{it.text}</div>
             <div className="scorebar">

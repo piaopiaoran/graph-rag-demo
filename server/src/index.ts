@@ -4,7 +4,7 @@ import path from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { ZodError } from "zod";
 import { config } from "./config";
-import { ensureSchema } from "./db/pg";
+import { ensureSchema, q } from "./db/pg";
 import { initNeo4j } from "./db/neo4j";
 import { initRedis } from "./db/redis";
 import { router } from "./api/router";
@@ -72,6 +72,13 @@ async function bootstrap() {
         "  → 确认实例在跑、库里有 pgvector 扩展（CREATE EXTENSION vector;）"
     );
   }
+  // 上次进程被强杀/关机时，running 的文档不会再有结果，启动时标成 failed，避免一直转圈
+  await q(
+    `UPDATE ${config.tablePrefix}_documents
+        SET status = 'failed', error = coalesce(error, '进程中断'), updated_at = now()
+      WHERE status IN ('running','pending')`
+  ).catch(() => undefined);
+
   try {
     await initNeo4j();
   } catch (e) {

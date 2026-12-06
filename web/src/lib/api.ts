@@ -1,4 +1,5 @@
 import type {
+  DocDetail,
   DocRow,
   Evidence,
   GraphEdge,
@@ -40,6 +41,9 @@ export const ingestDoc = (body: { title?: string; text: string; source?: string 
   json<IngestResult>("/documents", { method: "POST", body: JSON.stringify(body) });
 
 export const listDocs = () => json<{ items: DocRow[] }>("/documents");
+
+/** 原文回看：文档正文 + 分块 */
+export const getDoc = (id: string) => json<DocDetail>(`/documents/${encodeURIComponent(id)}`);
 
 export const deleteDoc = (id: string) => json<{ deleted: string }>(`/documents/${id}`, { method: "DELETE" });
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import PipelineTrace from "../components/PipelineTrace";
+import SourceModal from "../components/SourceModal";
 import { deleteDoc, ingestDoc, listDocs, seedDocs } from "../lib/api";
 import type { DocRow, IngestResult } from "../lib/types";
 
@@ -15,6 +16,7 @@ export default function Ingest() {
   const [result, setResult] = useState<IngestResult | null>(null);
   const [docs, setDocs] = useState<DocRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [source, setSource] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -27,6 +29,9 @@ export default function Ingest() {
 
   useEffect(() => {
     void refresh();
+    // 支持 ?doc=<id> 直接打开某篇原文，方便把链接发给别人
+    const fromUrl = new URLSearchParams(window.location.search).get("doc");
+    if (fromUrl) setSource(fromUrl);
   }, [refresh]);
 
   const submit = async () => {
@@ -203,6 +208,9 @@ export default function Ingest() {
                       <td className="mono">{d.entity_count}</td>
                       <td className="mono">{d.relation_count}</td>
                       <td>
+                        <button className="btn sm ghost" onClick={() => setSource(d.id)}>
+                          原文
+                        </button>
                         <button className="btn sm ghost" onClick={() => void remove(d.id)}>
                           删除
                         </button>
@@ -215,6 +223,8 @@ export default function Ingest() {
           )}
         </div>
       </div>
+
+      {source && <SourceModal docId={source} onClose={() => setSource(null)} />}
     </div>
   );
 }

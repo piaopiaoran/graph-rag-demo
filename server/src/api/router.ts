@@ -106,6 +106,44 @@ router.get("/documents", async (_req, res, next) => {
   }
 });
 
+/* 原文回看：文档正文 + 分块，证据卡片点「原文」时用 */
+router.get("/documents/:id", async (req, res, next) => {
+  try {
+    const doc = await q1<{
+      id: string;
+      title: string;
+      source: string | null;
+      content: string;
+      char_count: number;
+      chunk_count: number;
+      entity_count: number;
+      relation_count: number;
+      status: string;
+      created_at: string;
+    }>(
+      `SELECT id, title, source, content, char_count, chunk_count,
+              entity_count, relation_count, status, created_at
+         FROM ${config.tablePrefix}_documents
+        WHERE id = $1`,
+      [req.params.id]
+    );
+    if (!doc) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    const chunks = await q<{ id: string; ord: number; content: string; char_count: number }>(
+      `SELECT id, ord, content, char_count
+         FROM ${config.tablePrefix}_chunks
+        WHERE doc_id = $1
+        ORDER BY ord`,
+      [req.params.id]
+    );
+    res.json({ ...doc, chunks });
+  } catch (e) {
+    next(e);
+  }
+});
+
 router.delete("/documents/:id", async (req, res, next) => {
   try {
     const row = await q1<{ id: string }>(
@@ -289,10 +327,23 @@ router.get("/runs/:id/logs", async (req, res, next) => {
 });
 
 /* ------------------------------- 样例数据 ------------------------------- */
-router.post("/seed", rateLimit("seed", 10), async (_req, res, next) => {
+router.post("/seed", rateLimit("seed", 10), async (req, res, next) => {
   try {
+    const force = Boolean((req.body ?? {}).force);
     const results = [];
     for (const doc of SAMPLE_DOCS) {
+      // 同一篇样例已经建过就不再重复灌，避免连点「导入样例」堆出一串重复文档
+      if (!force) {
+        const exists = await q1<{ id: string }>(
+          `SELECT id FROM ${config.tablePrefix}_documents
+            WHERE title = $1 AND status = 'done' LIMIT 1`,
+          [doc.title]
+        );
+        if (exists) {
+          results.push({ title: doc.title, skipped: true });
+          continue;
+        }
+      }
       const docId = newId("d_");
       const state = await ingestGraph.invoke({
         docId,
