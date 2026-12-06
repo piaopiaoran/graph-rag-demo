@@ -6,18 +6,20 @@ import Ingest from "./views/Ingest";
 import Explorer from "./views/Explorer";
 import Explainer from "./views/Explainer";
 import Topology from "./views/Topology";
+import DbTopology from "./views/DbTopology";
 
-type Tab = "playground" | "ingest" | "explorer" | "topology" | "explainer";
+type Tab = "playground" | "ingest" | "explorer" | "topology" | "db-topology" | "explainer";
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "playground", label: "问答链路" },
   { key: "ingest", label: "建图" },
   { key: "explorer", label: "图谱" },
   { key: "topology", label: "拓扑" },
+  { key: "db-topology", label: "数据库拓扑" },
   { key: "explainer", label: "讲解" },
 ];
 
-const TAB_KEYS: Tab[] = ["playground", "ingest", "explorer", "topology", "explainer"];
+const TAB_KEYS: Tab[] = ["playground", "ingest", "explorer", "topology", "db-topology", "explainer"];
 
 /** 从 URL hash 读取当前页签，便于分享深链（#explorer / #explainer）。 */
 function readTabFromHash(): Tab {
@@ -109,6 +111,9 @@ export default function App() {
               {health.counts.entities} 实体 / {health.counts.relations} 关系
             </span>
           )}
+          <a className="btn sm ghost" href="/docs" target="_blank" rel="noopener noreferrer">
+            原文库 ↗
+          </a>
           <button className="btn sm ghost" onClick={() => void handleSeed()}>
             导入样例
           </button>
@@ -134,6 +139,7 @@ export default function App() {
         {tab === "ingest" && <Ingest />}
         {tab === "explorer" && <Explorer />}
         {tab === "topology" && <Topology />}
+        {tab === "db-topology" && <DbTopology />}
         {tab === "explainer" && <Explainer />}
       </main>
     </div>

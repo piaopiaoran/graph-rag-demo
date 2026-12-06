@@ -1,6 +1,6 @@
 import { writeBatches } from "../db/neo4j";
 import type { AlignedEntity, Triple } from "../types";
-import { normalizeName, sha1 } from "../utils";
+import { chunkId, normalizeName, sha1 } from "../utils";
 import type { Chunk } from "./chunker";
 
 /**
@@ -24,7 +24,7 @@ export async function writeDocumentNode(doc: {
 
 export async function writeChunks(docId: string, chunks: Chunk[]): Promise<string[]> {
   const rows = chunks.map((c) => ({
-    id: `c_${docId.slice(-8)}_${String(c.ord).padStart(3, "0")}`,
+    id: chunkId(docId, c.ord),
     docId,
     ord: c.ord,
     text: c.content,
@@ -41,7 +41,11 @@ export async function writeChunks(docId: string, chunks: Chunk[]): Promise<strin
   return rows.map((r) => r.id);
 }
 
-export async function writeEntities(aligned: AlignedEntity[], docId: string): Promise<void> {
+export async function writeEntities(
+  aligned: AlignedEntity[],
+  docId: string,
+  chunkIdsByCanonical: Map<string, string[]> = new Map()
+): Promise<void> {
   const rows = aligned.map((a) => ({
     canonical: a.canonical,
     id: a.id,
@@ -49,15 +53,18 @@ export async function writeEntities(aligned: AlignedEntity[], docId: string): Pr
     type: a.type,
     description: a.description,
     docId,
+    chunkIds: chunkIdsByCanonical.get(a.canonical) ?? [],
   }));
   await writeBatches(
     `UNWIND $rows AS r
      MERGE (e:Entity {canonical: r.canonical})
        ON CREATE SET e.id = r.id, e.name = r.name, e.type = r.type,
-                     e.description = r.description, e.mentions = 1
+                     e.description = r.description, e.mentions = 1,
+                     e.sourceChunkIds = r.chunkIds
        ON MATCH  SET e.mentions = coalesce(e.mentions, 1) + 1,
                      e.description = CASE WHEN size(coalesce(r.description,'')) > size(coalesce(e.description,''))
-                                          THEN r.description ELSE e.description END
+                                          THEN r.description ELSE e.description END,
+                     e.sourceChunkIds = CASE WHEN size(r.chunkIds) > 0 THEN r.chunkIds ELSE e.sourceChunkIds END
      WITH e, r
      MATCH (c:Chunk) WHERE c.docId = r.docId AND c.text CONTAINS r.name
      MERGE (e)-[:MENTIONED_IN]->(c)`,
@@ -88,6 +95,11 @@ export async function writeRelations(
       description: r.description ?? "",
       weight: r.confidence ?? 0.7,
       docId,
+      sourceDocIds: r.docIds ?? [docId],
+      sourceChunkIds: r.chunkIds ?? [],
+      evidenceText: r.evidenceText ?? "",
+      mentions: r.mentions ?? 1,
+      extractor: r.extractor ?? null,
     });
   }
 
@@ -97,7 +109,10 @@ export async function writeRelations(
      MATCH (t:Entity {canonical: r.dstCanonical})
      MERGE (s)-[x:REL {id: r.id}]->(t)
        SET x.type = r.relType, x.description = r.description,
-           x.weight = r.weight, x.docId = r.docId`,
+           x.weight = r.weight, x.docId = r.docId,
+           x.sourceDocIds = r.sourceDocIds, x.sourceChunkIds = r.sourceChunkIds,
+           x.evidenceText = r.evidenceText, x.mentions = r.mentions,
+           x.extractor = r.extractor`,
     payload
   );
 }

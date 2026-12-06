@@ -3,7 +3,10 @@ import { chat } from "../llm/client";
 import { createLogger } from "../logger";
 import { ENTITY_TYPES, EXTRACTION_SYSTEM, RELATION_TYPES, extractionUser } from "../prompts";
 import type { EntityType, ExtractionResult, ExtractedEntity, Triple } from "../types";
-import { dedup, normalizeName, parseJsonSalvage, shorten } from "../utils";
+import { chunkId, dedup, normalizeName, parseJsonSalvage, shorten, unionArrays } from "../utils";
+
+/** 抽取器标识：随三元组落库，便于审计「这条事实是哪个模型 / 链路版本抽出来的」 */
+const EXTRACTOR = `llm:${config.llm.model}`;
 
 const log = createLogger("extract");
 
@@ -92,12 +95,19 @@ const EXTRACT_WINDOW = 260;
 const WINDOW_OVERLAP = 40;
 const MAX_WINDOWS_PER_CHUNK = 4;
 
-function splitWindows(text: string): string[] {
-  if (text.length <= EXTRACT_WINDOW) return [text];
-  const out: string[] = [];
+interface Window {
+  text: string;
+  startChar: number;
+  endChar: number;
+}
+
+function splitWindows(text: string): Window[] {
+  if (text.length <= EXTRACT_WINDOW) return [{ text, startChar: 0, endChar: text.length }];
+  const out: Window[] = [];
   const step = EXTRACT_WINDOW - WINDOW_OVERLAP;
   for (let i = 0; i < text.length && out.length < MAX_WINDOWS_PER_CHUNK; i += step) {
-    out.push(text.slice(i, i + EXTRACT_WINDOW));
+    const slice = text.slice(i, i + EXTRACT_WINDOW);
+    out.push({ text: slice, startChar: i, endChar: Math.min(i + slice.length, text.length) });
   }
   return out;
 }
@@ -128,45 +138,96 @@ async function pMap<T, R>(items: T[], limit: number, fn: (item: T, i: number) =>
   return out;
 }
 
-/** 逐窗口抽取后做全局合并（跨块同一实体只留一份，描述取最长的） */
-export async function extractTriples(chunks: string[]): Promise<ExtractionResult> {
-  const windows: Array<{ chunk: number; text: string }> = [];
-  chunks.forEach((c, i) => splitWindows(c).forEach((text) => windows.push({ chunk: i, text })));
+export interface ExtractionChunk {
+  ord: number;
+  content: string;
+}
+
+/**
+ * 逐窗口抽取后做全局合并（跨块同一实体只留一份，描述取最长的）。
+ * 出处在抽取当下就绑定到三元组 / 实体上；合并去重时来源取并集、出现次数累加，不重抹来源。
+ */
+export async function extractTriples(
+  chunks: ExtractionChunk[],
+  docId: string
+): Promise<ExtractionResult> {
+  const windows: Array<{ chunkId: string; docId: string; win: Window }> = [];
+  chunks.forEach((c) => {
+    const cid = chunkId(docId, c.ord);
+    splitWindows(c.content).forEach((win) => windows.push({ chunkId: cid, docId, win }));
+  });
 
   const results = await pMap(windows, config.agent.maxParallel, async (w, i) => {
     const empty = { entities: [], relations: [] } as ExtractionResult;
     try {
-      const first = await extractOne(w.text);
+      const first = await extractOne(w.win.text);
       if (first.entities.length > 0) return first;
       // 空结果可能是模型抖动，重试一次；仍空就认了
-      if (w.text.length > 60) return await extractOne(w.text);
+      if (w.win.text.length > 60) return await extractOne(w.win.text);
       return first;
     } catch (e) {
-      log.warn(`window#${i} (chunk#${w.chunk}) extraction failed`, (e as Error).message);
+      log.warn(`window#${i} (chunk=${w.chunkId}) extraction failed`, (e as Error).message);
       return empty;
     }
   });
 
+  const extractedAt = new Date().toISOString();
+
+  // —— 实体合并：描述取最长，出处分块 / 文档取并集 ——
   const entityMap = new Map<string, ExtractedEntity>();
-  for (const r of results) {
+  results.forEach((r, wi) => {
+    const { chunkId: cid, docId: did } = windows[wi];
     for (const e of r.entities) {
       const key = normalizeName(e.name);
       const prev = entityMap.get(key);
-      if (!prev) entityMap.set(key, e);
-      else if ((e.description?.length ?? 0) > (prev.description?.length ?? 0)) {
-        entityMap.set(key, { ...prev, description: e.description });
+      if (!prev) {
+        entityMap.set(key, { ...e, chunkIds: [cid], docIds: [did] });
+      } else {
+        const desc = (e.description?.length ?? 0) > (prev.description?.length ?? 0) ? e.description : prev.description;
+        entityMap.set(key, {
+          ...prev,
+          description: desc,
+          chunkIds: unionArrays(prev.chunkIds, [cid]),
+          docIds: unionArrays(prev.docIds, [did]),
+        });
       }
     }
-  }
+  });
 
+  // —— 关系合并：出处并集、证据取最长、出现次数累加、置信度取最高 ——
   const relMap = new Map<string, Triple>();
-  for (const r of results) {
+  results.forEach((r, wi) => {
+    const { chunkId: cid, docId: did, win } = windows[wi];
     for (const rel of r.relations) {
       const key = `${normalizeName(rel.source)}|${rel.relation}|${normalizeName(rel.target)}`;
       const prev = relMap.get(key);
-      if (!prev || (rel.confidence ?? 0) > (prev.confidence ?? 0)) relMap.set(key, rel);
+      if (!prev) {
+        relMap.set(key, {
+          ...rel,
+          docIds: [did],
+          chunkIds: [cid],
+          evidenceText: win.text,
+          startChar: win.startChar,
+          endChar: win.endChar,
+          mentions: 1,
+          extractor: EXTRACTOR,
+          extractedAt,
+        });
+      } else {
+        const prevLen = prev.evidenceText?.length ?? 0;
+        relMap.set(key, {
+          ...prev,
+          docIds: unionArrays(prev.docIds, [did]),
+          chunkIds: unionArrays(prev.chunkIds, [cid]),
+          evidenceText: win.text.length > prevLen ? win.text : prev.evidenceText,
+          startChar: prev.startChar ?? win.startChar,
+          endChar: prev.endChar ?? win.endChar,
+          mentions: (prev.mentions ?? 1) + 1,
+          confidence: Math.max(prev.confidence ?? 0, rel.confidence ?? 0),
+        });
+      }
     }
-  }
+  });
 
   return { entities: [...entityMap.values()], relations: [...relMap.values()] };
 }

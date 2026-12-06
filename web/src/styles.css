@@ -226,6 +226,15 @@ a {
   gap: 12px;
 }
 
+.db-topo-frame {
+  width: 100%;
+  height: calc(100vh - 168px);
+  min-height: 560px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -294,6 +303,7 @@ a {
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {

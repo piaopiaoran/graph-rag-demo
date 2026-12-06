@@ -1,6 +1,6 @@
 import { END, START, StateGraph } from "@langchain/langgraph";
 import { config } from "../config";
-import { q } from "../db/pg";
+import { q, T } from "../db/pg";
 import { embed } from "../llm/client";
 import { createLogger } from "../logger";
 import { alignEntities } from "../rag/aligner";
@@ -9,7 +9,7 @@ import { extractTriples } from "../rag/extractor";
 import { writeChunks, writeDocumentNode, writeEntities, writeRelations } from "../rag/graphStore";
 import { insertChunks } from "../rag/vectorStore";
 import type { AlignedEntity, ExtractionResult, Triple } from "../types";
-import { newId } from "../utils";
+import { newId, normalizeName } from "../utils";
 import { IngestState, type IngestStateType } from "./state";
 
 const log = createLogger("ingest");
@@ -73,7 +73,7 @@ async function persistChunks(state: IngestStateType) {
 
 async function extract(state: IngestStateType) {
   const t0 = Date.now();
-  const extraction = await extractTriples(state.chunks.map((c) => c.content));
+  const extraction = await extractTriples(state.chunks, state.docId);
   return {
     extraction,
     ...step(
@@ -106,22 +106,49 @@ async function writeGraph(state: IngestStateType) {
   const extraction = state.extraction as unknown as ExtractionResult;
   const aligned = state.aligned as unknown as AlignedEntity[];
 
-  await writeEntities(aligned, state.docId);
+  const chunkIdsByCanonical = new Map<string, string[]>();
+  for (const e of extraction.entities) {
+    chunkIdsByCanonical.set(normalizeName(e.name), e.chunkIds ?? []);
+  }
+  await writeEntities(aligned, state.docId, chunkIdsByCanonical);
   await writeRelations(extraction.relations, aligned, state.docId);
 
-  // 关系同时落 PG，作为事实表供统计 / 排查
+  // 关系同时落 PG，作为事实表供统计 / 排查；出处取并集，证据 / 次数合并保留
   const byCanonical = new Map(aligned.map((a) => [a.canonical, a]));
   for (const r of extraction.relations) {
     const s = aligned.find((a) => a.name === r.source) ?? byCanonical.get(r.source.toLowerCase());
     const t = aligned.find((a) => a.name === r.target) ?? byCanonical.get(r.target.toLowerCase());
     if (!s || !t) continue;
     const id = `r_${state.docId.slice(-6)}_${s.id.slice(-6)}_${t.id.slice(-6)}_${r.relation}`;
+    const docIds = r.docIds ?? [state.docId];
+    const chunkIds = r.chunkIds ?? [];
     await q(
-      `INSERT INTO graph_rag_demo_relations
-         (id, src_id, dst_id, rel_type, description, weight, doc_id, chunk_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,NULL)
-       ON CONFLICT (id) DO NOTHING`,
-      [id, s.id, t.id, r.relation, r.description ?? "", r.confidence ?? 0.7, state.docId]
+      `INSERT INTO ${T("relations")}
+         (id, src_id, dst_id, rel_type, description, weight,
+          source_doc_ids, source_chunk_ids, evidence_text, start_char, end_char,
+          mentions, extractor, extracted_at, doc_id, chunk_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::text[],$8::text[],$9,$10,$11,$12,$13,$14,$15,$16)
+       ON CONFLICT (id) DO UPDATE
+          SET description = CASE
+                WHEN length(EXCLUDED.description) > length(coalesce(${T("relations")}.description,''))
+                THEN EXCLUDED.description ELSE ${T("relations")}.description END,
+              weight = GREATEST(${T("relations")}.weight, EXCLUDED.weight),
+              source_doc_ids = (SELECT array_agg(DISTINCT x)
+                                  FROM unnest(${T("relations")}.source_doc_ids || EXCLUDED.source_doc_ids) AS x),
+              source_chunk_ids = (SELECT array_agg(DISTINCT x)
+                                    FROM unnest(${T("relations")}.source_chunk_ids || EXCLUDED.source_chunk_ids) AS x),
+              evidence_text = CASE
+                WHEN length(coalesce(EXCLUDED.evidence_text,'')) > length(coalesce(${T("relations")}.evidence_text,''))
+                THEN EXCLUDED.evidence_text ELSE ${T("relations")}.evidence_text END,
+              mentions = ${T("relations")}.mentions + EXCLUDED.mentions,
+              doc_id = coalesce(${T("relations")}.doc_id, EXCLUDED.doc_id),
+              chunk_id = coalesce(${T("relations")}.chunk_id, EXCLUDED.chunk_id)`,
+      [
+        id, s.id, t.id, r.relation, r.description ?? "", r.confidence ?? 0.7,
+        docIds, chunkIds, r.evidenceText ?? null, r.startChar ?? null, r.endChar ?? null,
+        r.mentions ?? 1, r.extractor ?? null, r.extractedAt ?? null,
+        docIds[0] ?? null, chunkIds[0] ?? null,
+      ]
     );
   }
 

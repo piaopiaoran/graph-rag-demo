@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS graph_rag_demo_entities (
     embedding   vector(1024),
     mentions    integer NOT NULL DEFAULT 1,
     doc_ids     text[] NOT NULL DEFAULT '{}',
+    chunk_ids   text[] NOT NULL DEFAULT '{}',   -- 出处分块（实体 ↔ 分块双向链接，可锚回原文）
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -61,16 +62,28 @@ CREATE TABLE IF NOT EXISTS graph_rag_demo_entity_aliases (
 );
 
 -- ---------- 关系（带出处）----------
+-- 行业标准：出处用数组保存并集（同一三元组在多个分块 / 多份文档出现时不丢来源），
+-- 并记录证据片段、字符偏移、出现次数与抽取元信息，便于回溯原文与审计回滚。
 CREATE TABLE IF NOT EXISTS graph_rag_demo_relations (
-    id          text PRIMARY KEY,
-    src_id      text NOT NULL,
-    dst_id      text NOT NULL,
-    rel_type    text NOT NULL,
-    description text NOT NULL DEFAULT '',
-    weight      real NOT NULL DEFAULT 1.0,
-    doc_id      text,
-    chunk_id    text,
-    created_at  timestamptz NOT NULL DEFAULT now()
+    id               text PRIMARY KEY,
+    src_id           text NOT NULL,
+    dst_id           text NOT NULL,
+    rel_type         text NOT NULL,
+    description      text NOT NULL DEFAULT '',
+    weight           real NOT NULL DEFAULT 1.0,
+    -- 以下为标准出处字段（数组为主出处）
+    source_doc_ids   text[] NOT NULL DEFAULT '{}',   -- 来源文档并集
+    source_chunk_ids text[] NOT NULL DEFAULT '{}',   -- 来源分块并集，可锚回原文
+    evidence_text    text,                           -- 支持该陈述的原文片段
+    start_char       integer,                        -- 证据在分块内的起始偏移（近似）
+    end_char         integer,                        -- 证据在分块内的结束偏移（近似）
+    mentions         integer NOT NULL DEFAULT 1,     -- 出现 / 抽取次数
+    extractor        text,                           -- 抽取器标识（模型 / 链路版本）
+    extracted_at     timestamptz,                    -- 抽取时间
+    -- 兼容冗余：旧版单值出处，写入时同步首出处；新读取请优先用上面的数组字段
+    doc_id           text,
+    chunk_id         text,
+    created_at       timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS graph_rag_demo_relations_src_idx ON graph_rag_demo_relations (src_id);
 CREATE INDEX IF NOT EXISTS graph_rag_demo_relations_dst_idx ON graph_rag_demo_relations (dst_id);
@@ -104,6 +117,18 @@ CREATE TABLE IF NOT EXISTS graph_rag_demo_retrieval_logs (
 );
 CREATE INDEX IF NOT EXISTS graph_rag_demo_retrieval_logs_run_idx
     ON graph_rag_demo_retrieval_logs (run_id, channel);
+
+-- ---------- 增量迁移：已有库补齐溯源新列（幂等，可重复执行）----------
+ALTER TABLE graph_rag_demo_entities ADD COLUMN IF NOT EXISTS chunk_ids text[] NOT NULL DEFAULT '{}';
+
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS source_doc_ids   text[] NOT NULL DEFAULT '{}';
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS source_chunk_ids text[] NOT NULL DEFAULT '{}';
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS evidence_text    text;
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS start_char       integer;
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS end_char         integer;
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS mentions         integer NOT NULL DEFAULT 1;
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS extractor        text;
+ALTER TABLE graph_rag_demo_relations ADD COLUMN IF NOT EXISTS extracted_at     timestamptz;
 
 -- ---------- ANN 索引：数据量 > 10w 再开 ----------
 -- CREATE INDEX graph_rag_demo_chunks_emb_idx

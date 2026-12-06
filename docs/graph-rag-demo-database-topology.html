@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>graph_rag_demo · 数据库拓扑全览（系统 + 表 + 字段 + 图谱）</title>
+<title>graph_rag_demo · 全链路 + 溯源落地拓扑（系统 + 表 + 图谱 + 出处）</title>
 <style>
 
   :root{
@@ -159,6 +159,33 @@
   .foot{margin-top:12px;font-size:12px;color:var(--sub);line-height:1.8}
   .foot b{color:var(--ink)}
 
+  /* 溯源版增量样式 */
+  .ftype{display:inline-block;font-size:11px;color:#475569;background:#f1f5f9;padding:1px 7px;border-radius:6px}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:7px;white-space:nowrap}
+  .tag.new{color:#047857;background:#d1fae5}
+  .tag.keep{color:#1d4ed8;background:#dbeafe}
+  .tag.adj{color:#92400e;background:#fef3c7}
+  .tag.dep{color:#64748b;background:#f1f5f9}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.two{grid-template-columns:1fr}}
+  .col{border:1px solid var(--line);border-radius:15px;padding:16px 18px;background:#fbfcff}
+  .col h3{font-size:14px;font-weight:700;margin-bottom:10px}
+  .col.done h3{color:var(--green)} .col.todo h3{color:var(--orange)}
+  .col ul{margin-left:18px;font-size:13px;color:#334155}
+  .col li{margin:6px 0}
+  .pipe{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;justify-content:center}
+  .pnode{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:10px 13px;min-width:112px;text-align:center}
+  .pnode .pn{font-size:12.5px;font-weight:800}
+  .pnode .pr{font-size:10.5px;color:var(--sub);margin-top:2px}
+  .pnode.bind{border-color:#ddd0fe;background:var(--purple-bg)}
+  .pnode.bind .pn{color:#6d28d9}
+  .pnode.write{border-color:#a7f3d0;background:var(--green-bg)}
+  .pnode.write .pn{color:#065f46}
+  .parrow{display:flex;align-items:center;justify-content:center;padding:0 7px;color:var(--arrow);font-size:16px}
+  .sample{border:1px solid var(--line);border-radius:15px;background:#0f172a;color:#e2e8f0;padding:16px 18px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.9;overflow-x:auto;white-space:pre-wrap}
+  .sample .k{color:#93c5fd} .sample .v{color:#bbf7d0} .sample .c{color:#64748b}
+  .sample-title{font-size:12.5px;color:var(--sub);margin-bottom:8px}
+
 </style>
 </head>
 <body>
@@ -166,11 +193,11 @@
 
 
 <header>
-  <h1>graph_rag_demo · 全链路拓扑（系统 + 数据库 + 图谱）</h1>
+  <h1>graph_rag_demo · 全链路拓扑 + 溯源落地</h1>
   <p class="lead">
-    把三张图叠在一起看：<b>最上面</b>是请求怎么流（学习者 → 前端 → API → 三个存储），
-    <b>中间</b>是 PostgreSQL 七张表怎么存，<b>最下面</b>是 Neo4j 里真实长出来的图谱长什么样。
-    数据库部分的卡片沿用通俗图解的读法。
+    在全链路汇总（请求流 → PostgreSQL 七张表 → Neo4j 图谱 → 字段追溯）基础上，<b>叠加本次按行业标准落地的溯源改造</b>：
+    每条实体 / 关系事实都能回溯到来源文档、来源分块与原文片段。带 <span class="tag new">新增</span> 标记的是本次落地的出处字段；
+    字段名 / 类型以仓库 <code>server/src/db/schema.sql</code> 为准。
   </p>
 </header>
 
@@ -335,15 +362,15 @@
     <div class="card purple">
       <div><span class="tname">entities</span><span class="nick">实体 · 图谱节点</span></div>
       <div class="say">抽出来的人、事、物等概念，是图谱里的一个「节点」。</div>
-      <ul class="store"><li>canonical：归一化后的标准名，全局唯一，靠它跨文档去重</li><li>类型、描述、被提到的次数、出现在哪些文档</li><li>带向量，用来判断两个说法是不是同一个实体</li></ul>
-      <div class="keys"><span class="key pk">PK · id</span><span class="key tag">canonical 唯一索引</span><span class="key tag">doc_ids 出处文档数组</span></div>
+      <ul class="store"><li>canonical：归一化后的标准名，全局唯一，靠它跨文档去重</li><li>类型、描述、被提到的次数、出现在哪些文档 / 哪些分块</li><li>带向量，用来判断两个说法是不是同一个实体</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key tag">canonical 唯一索引</span><span class="key tag">doc_ids 出处文档数组</span><span class="key tag">chunk_ids 出处分块数组 <span class="tag new">新增</span></span></div>
     </div>
     <div class="mini-link"><span class="mid">关系连线</span><span class="line">◀─▶</span><span class="mid">两头都指向实体</span></div>
     <div class="card purple">
       <div><span class="tname">relations</span><span class="nick">关系 · 图谱边</span></div>
       <div class="say">两个实体之间的一条事实：A 以某种方式关联到 B。</div>
-      <ul class="store"><li>起点 src、终点 dst、关系类型、权重</li><li>出处：这句话来自哪篇文档、哪个分块（可回溯原文）</li></ul>
-      <div class="keys"><span class="key pk">PK · id</span><span class="key fk">src_id / dst_id → entities（逻辑引用）</span><span class="key fk">doc_id / chunk_id → 出处（逻辑引用）</span></div>
+      <ul class="store"><li>起点 src、终点 dst、关系类型、权重（置信度）</li><li>出处：来源文档 / 分块<b>并集数组</b>，附原文片段、字符偏移、出现次数、抽取器</li></ul>
+      <div class="keys"><span class="key pk">PK · id</span><span class="key fk">src_id / dst_id → entities（逻辑引用）</span><span class="key tag">source_doc_ids / source_chunk_ids 出处并集 <span class="tag new">新增</span></span><span class="tag dep">doc_id / chunk_id 兼容冗余</span></div>
     </div>
   </div>
   <div class="arrow"><span class="rel">1 个实体 ──有──▶ N 个别名（不同叫法）</span><div class="line"></div><div class="tri"></div></div>
@@ -380,7 +407,7 @@
       <tr><td><span class="dot b"></span>文档</td><td><code>chunks</code></td><td>分块 + 向量</td><td>文档切出的小段，带向量供语义检索</td></tr>
       <tr><td><span class="dot p"></span>图谱</td><td><code>entities</code></td><td>实体 / 节点</td><td>抽出的概念，标准名唯一，跨文档去重</td></tr>
       <tr><td><span class="dot p"></span>图谱</td><td><code>entity_aliases</code></td><td>别名</td><td>不同叫法对应到标准实体，可审计</td></tr>
-      <tr><td><span class="dot p"></span>图谱</td><td><code>relations</code></td><td>关系 / 边</td><td>两实体间的一条事实，带出处可回溯</td></tr>
+      <tr><td><span class="dot p"></span>图谱</td><td><code>relations</code></td><td>关系 / 边</td><td>两实体间的一条事实，出处为文档 / 分块并集，附证据片段可回溯</td></tr>
       <tr><td><span class="dot g"></span>留痕</td><td><code>runs</code></td><td>一次运行</td><td>一次问答 / 建图的完整 trace 与计量</td></tr>
       <tr><td><span class="dot g"></span>留痕</td><td><code>retrieval_logs</code></td><td>召回明细</td><td>各通道召回的内容、名次与分数</td></tr>
     </tbody>
@@ -420,6 +447,7 @@
 </div>
 
 <script>
+(function(){
 /* ---------- 真实 Neo4j 数据（只读查询，2026-12-06） ---------- */
 const GNODES=[
 ["ai 应用工程师","Concept",7],["星海科技","Org",6],["rrf","Concept",5],["rerank","Concept",4],
@@ -486,6 +514,7 @@ document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
   if(!ev.target.closest(".g-node"))return;
   document.querySelectorAll(".g-node,.g-edge-wrap").forEach(e=>e.style.opacity="");
 });
+})();
 </script>
 <div style="margin:26px 0 16px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--purple);border-radius:12px"><div style="font-size:18px;font-weight:800">第二部分 · 字段级拓扑</div><div style="font-size:12.5px;color:var(--sub)">从表级下钻到列级：谁的主键等于谁的外键，哪些关联只是代码层逻辑</div></div>
 
@@ -537,6 +566,11 @@ document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
       <tr><td><code>relations.src_id</code></td><td class="map">→</td><td>关系的起点 Entity</td><td>三元组主语</td></tr>
       <tr><td><code>relations.dst_id</code></td><td class="map">→</td><td>关系的终点 Entity</td><td>三元组宾语</td></tr>
       <tr><td><code>relations.rel_type</code></td><td class="map">→</td><td>Relationship 类型</td><td>三元组谓语</td></tr>
+      <tr><td><code>entities.doc_ids / chunk_ids</code></td><td class="map">→</td><td><code>(:Entity).sourceDocIds / sourceChunkIds</code></td><td>实体出处文档 / 分块并集 <span class="tag new">新增</span></td></tr>
+      <tr><td><code>relations.source_doc_ids</code></td><td class="map">→</td><td>边 <code>sourceDocIds[]</code></td><td>关系出处文档并集 <span class="tag new">新增</span></td></tr>
+      <tr><td><code>relations.source_chunk_ids</code></td><td class="map">→</td><td>边 <code>sourceChunkIds[]</code></td><td>关系出处分块并集，锚回原文 <span class="tag new">新增</span></td></tr>
+      <tr><td><code>relations.evidence_text / mentions</code></td><td class="map">→</td><td>边 <code>evidenceText / mentions</code></td><td>证据片段与出现次数 <span class="tag new">新增</span></td></tr>
+      <tr><td><code>relations.extractor / extracted_at</code></td><td class="map">→</td><td>边 <code>extractor</code>（时间不入边）</td><td>抽取器标识，便于审计 <span class="tag new">新增</span></td></tr>
     </tbody>
   </table>
 </section>
@@ -545,13 +579,14 @@ document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
 <section>
   <div class="sec-head green">
     <div class="sec-no">7</div>
-    <div><h2>读图时最容易踩的四个坑</h2><div class="sec-sub">以仓库 schema.sql 和实际库为准，不照搬对话里的示意数据</div></div>
+    <div><h2>读图时最容易踩的几个坑</h2><div class="sec-sub">以仓库 schema.sql 和实际库为准，不照搬对话里的示意数据</div></div>
   </div>
   <div class="notes">
     <div class="note"><b>canonical 不是主键</b><span>主键是 <code>id</code>，<code>canonical</code> 上有唯一索引，用于跨文档实体去重。</span></div>
-    <div class="note"><b>doc_ids 是数组，不是外键</b><span><code>text[]</code> 记录实体出现在哪些文档里，数据库不会校验里面的 ID 是否存在。</span></div>
+    <div class="note"><b>doc_ids / chunk_ids 是数组，不是外键</b><span><code>text[]</code> 记录实体出现在哪些文档、哪些分块里，数据库不会校验里面的 ID 是否存在。</span></div>
     <div class="note"><b>ref_id 是多态指针</b><span>按 <code>channel</code> 指向 chunks 或 entities；实际库只有 graph / vector / rerank 三种，fused 没写入。</span></div>
-    <div class="note"><b>relations 的来源字段没外键</b><span><code>src_id / dst_id / doc_id / chunk_id</code> 都由应用层维护；当前 <code>chunk_id</code> 全是 NULL，是预留字段。</span></div>
+    <div class="note"><b>出处数组由应用层维护</b><span><code>src_id / dst_id</code> 与 <code>source_doc_ids[] / source_chunk_ids[]</code> 都由代码层维护，数据库不校验；旧单值 <code>doc_id / chunk_id</code> 仅作兼容冗余，读取优先用数组列。</span></div>
+    <div class="note"><b>合并去重不抹来源</b><span>同一三元组跨窗口 / 跨文档命中时，出处文档、分块取并集，<code>mentions</code> 累加，证据片段保留最长，不会因去重丢掉来源。</span></div>
   </div>
   <p class="foot">
     字段清单来自 <b>server/src/db/schema.sql</b>；真实取值分布来自本地库只读查询。
@@ -584,15 +619,18 @@ const tables = {
   ent: { name:'entities', nick:'知识实体', cls:'green', x:480, y:60, w:320, fields:[
     F('id','text','PK'), F('name','text'), F('canonical','text','UK'), F('type','text'),
     F('description','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer'),
-    F('doc_ids','text[]','ARR'), F('created_at','timestamptz'), F('updated_at','timestamptz')
+    F('doc_ids','text[]','ARR'), F('chunk_ids','text[]','ARR'), F('created_at','timestamptz'), F('updated_at','timestamptz')
   ]},
   alias: { name:'entity_aliases', nick:'实体别名', cls:'green', x:480, y:410, w:320, fields:[
     F('alias','text','PK'), F('entity_id','text','FK'), F('sim','real'), F('created_at','timestamptz')
   ]},
-  rel: { name:'relations', nick:'实体关系', cls:'green', x:900, y:170, w:320, fields:[
+  rel: { name:'relations', nick:'实体关系 · 带出处', cls:'green', x:900, y:150, w:320, fields:[
     F('id','text','PK'), F('src_id','text'), F('dst_id','text'), F('rel_type','text'),
-    F('description','text'), F('weight','real'), F('doc_id','text'), F('chunk_id','text'),
-    F('created_at','timestamptz')
+    F('description','text'), F('weight','real'),
+    F('source_doc_ids','text[]','ARR'), F('source_chunk_ids','text[]','ARR'),
+    F('evidence_text','text'), F('start_char','integer'), F('end_char','integer'),
+    F('mentions','integer'), F('extractor','text'), F('extracted_at','timestamptz'),
+    F('doc_id','text'), F('chunk_id','text'), F('created_at','timestamptz')
   ]},
   run: { name:'runs', nick:'执行记录', cls:'orange', x:60, y:70, w:340, fields:[
     F('id','text','PK'), F('kind','text'), F('status','text'), F('question','text'), F('answer','text'),
@@ -665,11 +703,11 @@ setup(build, 'arrowBuild');
 drawEdge(build, 'M 220 360 L 220 410', 'id = doc_id', 300, 394);
 drawEdge(build, 'M 640 300 L 640 410', 'id = entity_id', 730, 380);
 drawEdge(build, 'M 380 200 L 480 200', 'id ∈ doc_ids', 432, 184);
-drawEdge(build, 'M 380 440 C 600 370, 730 330, 900 250', 'id = chunk_id', 640, 340, true);
+drawEdge(build, 'M 380 440 C 600 370, 730 330, 900 250', 'id ∈ source_chunk_ids', 640, 340, true);
 drawEdge(build, 'M 800 150 C 850 160, 875 200, 900 230', '', 0, 0, true);
 drawLabel(build, 'id = src_id', 850, 172);
 drawLabel(build, 'id = dst_id', 850, 196);
-drawEdge(build, 'M 220 595 L 220 650 L 1060 650 L 1060 390', 'id = doc_id（溯源）', 640, 642, true);
+drawEdge(build, 'M 220 595 L 220 650 L 1060 650 L 1060 390', 'id ∈ source_doc_ids（溯源）', 640, 642, true);
 
 const query = document.getElementById('svgQuery');
 setup(query, 'arrowQuery');
@@ -678,200 +716,127 @@ drawEdge(query, 'M 400 190 L 520 190', 'id = run_id', 462, 172);
 drawEdge(query, 'M 860 130 C 900 130, 920 130, 960 130', 'ref_id → chunk', 900, 112, true, 'arrowQuery');
 drawEdge(query, 'M 860 230 C 900 250, 920 310, 960 330', 'ref_id → entity', 900, 284, true, 'arrowQuery');
 </script>
-<footer>参照两张系统截图与 database-topology-easy.html 生成 · 数据来自本地 Postgres 与 Neo4j 只读查询</footer>
+<div style="margin:26px 0 16px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px"><div style="font-size:18px;font-weight:800">第三部分 · 溯源落地（本次代码改造）</div><div style="font-size:12.5px;color:var(--sub)">抽取绑定出处 → 合并保留并集 → PG / Neo4j 双写一致；下列字段已写入仓库 schema 与落库链路</div></div>
+
+<!-- ⑧ 溯源落地：流水线 -->
+<section>
+  <div class="sec-head green">
+    <div class="sec-no">8</div>
+    <div><h2>落地后的建图流水线：出处在哪一步绑定</h2><div class="sec-sub">紫色＝抽取当下绑定来源；绿色＝PG / Neo4j 双写出处</div></div>
+  </div>
+  <div class="pipe">
+    <div class="pnode"><div class="pn">prepare</div><div class="pr">生成 docId</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">chunk</div><div class="pr">递归切块</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">embed</div><div class="pr">分块向量化</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode write"><div class="pn">persistChunks</div><div class="pr">PG + Neo4j 双写分块</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode bind"><div class="pn">extract</div><div class="pr">绑定 doc/chunk/偏移</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">align</div><div class="pr">实体对齐去重</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode write"><div class="pn">writeGraph</div><div class="pr">出处并集落库 + 双写</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">finalize</div><div class="pr">文档置 done</div></div>
+  </div>
+  <div class="notes" style="margin-top:14px">
+    <div class="note"><b>分块 id 全局同源</b><span>PG 与 Neo4j 的分块 id 统一由 <code>utils.chunkId(docId, ord)</code> 派生，抽取出处、分块落库、图谱锚回用同一个 id。</span></div>
+    <div class="note"><b>合并不抹来源</b><span>跨窗口 / 跨文档命中同一三元组时，出处文档、分块取并集，<code>mentions</code> 累加，证据片段保留最长，置信度取最高。</span></div>
+    <div class="note"><b>幂等迁移</b><span>schema 用 <code>CREATE TABLE IF NOT EXISTS</code> 建表 + <code>ALTER TABLE … ADD COLUMN IF NOT EXISTS</code> 补齐新列，老库启动自动升级，可重复执行。</span></div>
+  </div>
+</section>
+
+<!-- ⑨ relations 落地字段 -->
+<section>
+  <div class="sec-head purple">
+    <div class="sec-no">9</div>
+    <div><h2>relations 落地出处字段（真实列）</h2><div class="sec-sub">沿用＝原有列；新增＝本次落地；兼容＝旧版单值出处保留为冗余，读取优先用数组列</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th style="width:22%">字段</th><th style="width:17%">类型</th><th style="width:13%">状态</th><th>含义与落地职责</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>id</code></td><td><span class="ftype">text PK</span></td><td><span class="tag keep">沿用</span></td><td>关系唯一编号（PG 侧由文档 / 实体 / 关系拼接，幂等）。</td></tr>
+      <tr><td><code>src_id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>起点实体 → <code>entities.id</code>（代码层逻辑引用，无 DB 外键）。</td></tr>
+      <tr><td><code>dst_id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>终点实体 → <code>entities.id</code>。</td></tr>
+      <tr><td><code>rel_type</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>关系类型（谓语，白名单归一）。</td></tr>
+      <tr><td><code>description</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>关系陈述 / 描述；冲突合并保留更长一条。</td></tr>
+      <tr><td><code>weight</code></td><td><span class="ftype">real</span></td><td><span class="tag keep">沿用</span></td><td>抽取置信度，合并时取 <code>GREATEST</code>。</td></tr>
+      <tr><td><code>source_doc_ids</code></td><td><span class="ftype">text[]</span></td><td><span class="tag new">新增 · 主出处</span></td><td>出处文档 id 并集；多文档共现就存多个，替代旧单值 <code>doc_id</code>。</td></tr>
+      <tr><td><code>source_chunk_ids</code></td><td><span class="ftype">text[]</span></td><td><span class="tag new">新增 · 主出处</span></td><td>出处分块 id 并集，可直接锚回原文；替代旧恒空的 <code>chunk_id</code>。</td></tr>
+      <tr><td><code>evidence_text</code></td><td><span class="ftype">text</span></td><td><span class="tag new">新增</span></td><td>支撑这条事实的抽取窗口原文片段，供答案引用与高亮。</td></tr>
+      <tr><td><code>start_char / end_char</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>证据在所属分块内的起止字符偏移（窗口起点，近似）。</td></tr>
+      <tr><td><code>mentions</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>该事实被提到 / 命中的次数；合并时累加。</td></tr>
+      <tr><td><code>extractor / extracted_at</code></td><td><span class="ftype">text / timestamptz</span></td><td><span class="tag new">新增</span></td><td>抽取器标识（如 <code>llm:deepseek-flash</code>）与抽取时间，便于审计与重跑对比。</td></tr>
+      <tr><td><code>doc_id / chunk_id</code></td><td><span class="ftype">text</span></td><td><span class="tag dep">兼容冗余</span></td><td>旧版单值出处，写入时同步首出处；新读取优先用上方数组列。</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="font-size:15px;margin:20px 0 12px">代码改动清单（按环节）</h2>
+  <table>
+    <thead><tr><th style="width:24%">源码文件</th><th>本次落地改动</th></tr></thead>
+    <tbody>
+      <tr><td><code>utils.ts</code></td><td>新增 <code>chunkId(docId, ord)</code> 统一分块 id 派生；<code>unionArrays()</code> 去重并集。</td></tr>
+      <tr><td><code>types.ts</code></td><td><code>Triple</code> / <code>ExtractedEntity</code> 补出处字段；抽出 <code>Provenance</code> 结构。</td></tr>
+      <tr><td><code>rag/extractor.ts</code></td><td>逐窗口记录 <code>chunkId / docId / 偏移</code>；合并时出处并集、次数累加、证据最长、置信度最高。</td></tr>
+      <tr><td><code>rag/aligner.ts</code></td><td>实体落 PG 写入 <code>chunk_ids</code>，冲突时与 <code>doc_ids</code> 一样取并集。</td></tr>
+      <tr><td><code>graph/ingestGraph.ts</code></td><td>抽取调用传 <code>chunks + docId</code>；关系 UPSERT 合并出处数组、累加次数、保留最长证据。</td></tr>
+      <tr><td><code>rag/graphStore.ts</code></td><td>Neo4j 实体写 <code>sourceChunkIds</code>；关系边写 <code>sourceDocIds / sourceChunkIds / evidenceText / mentions / extractor</code>。</td></tr>
+      <tr><td><code>rag/vectorStore.ts</code></td><td>分块 id 复用统一 <code>chunkId()</code>，与图谱侧同源。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ⑩ 样例 + 已实现/留待 -->
+<section>
+  <div class="sec-head orange">
+    <div class="sec-no">10</div>
+    <div><h2>真实落库样例与落地边界</h2><div class="sec-sub">端到端入库后从 PG 实测取出的一行；右侧为本版已实现与尚未做的部分</div></div>
+  </div>
+  <div class="sample-title">relations 一行（示例值，id / 文档号已截断展示）</div>
+  <div class="sample">
+<span class="c">// 关系：智能客服系统 —USES→ Neo4j</span>
+{
+  <span class="k">rel_type</span>:        <span class="v">"USES"</span>,
+  <span class="k">source_doc_ids</span>:  [<span class="v">"d_e921…5566"</span>],
+  <span class="k">source_chunk_ids</span>:[<span class="v">"c_cb0e5566_000"</span>],
+  <span class="k">evidence_text</span>:   <span class="v">"星海科技是一家做电商 SaaS 的公司，2024 …"</span>,
+  <span class="k">start_char</span>:      <span class="v">0</span>, <span class="k">end_char</span>: <span class="v">136</span>,
+  <span class="k">mentions</span>:       <span class="v">1</span>, <span class="k">extractor</span>: <span class="v">"llm:deepseek-flash"</span>,
+  <span class="k">doc_id</span>:          <span class="v">"d_e921…5566"</span>,   <span class="c">// 兼容冗余＝首出处</span>
+  <span class="k">chunk_id</span>:        <span class="v">"c_cb0e5566_000"</span>  <span class="c">// 兼容冗余＝首出处</span>
+}
+  </div>
+
+  <div class="two" style="margin-top:16px">
+    <div class="col done">
+      <h3>✅ 本版已实现</h3>
+      <ul>
+        <li>抽取当下绑定来源文档 / 分块 / 窗口偏移。</li>
+        <li>出处数组并集、证据片段、字符偏移、出现次数、抽取器与抽取时间。</li>
+        <li>实体 <code>chunk_ids[]</code> 双向出处，PG 与 Neo4j 双写一致。</li>
+        <li>关系 UPSERT 合并出处、累加次数、保留最长证据；老库幂等升级。</li>
+      </ul>
+    </div>
+    <div class="col todo">
+      <h3>⏳ 留待后续</h3>
+      <ul>
+        <li><b>头尾分组出处：</b>尚未拆 <code>head / tail / relation</code> 三组分别挂来源。</li>
+        <li><b>独立 Evidence 节点：</b>出处挂在边属性上（流派 A），未建独立证据节点（流派 B）。</li>
+        <li><b>精确 span：</b>偏移为窗口起点近似，非实体 / 关系在句中的精确起止。</li>
+        <li><b>历史数据回填：</b>改造前入库的旧记录新字段为空，需重跑建图补齐。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot">
+    <b>回溯路径：</b>答案 → 关系事实 → <code>source_chunk_ids[]</code> 命中分块 → 分块所属 <code>source_doc_ids[]</code> 原始文档 → 按 <code>start_char / end_char</code> 高亮证据片段。
+  </p>
+</section>
+
+<footer>参照两张系统截图与全链路汇总拓扑生成 · 溯源字段以 server/src/db/schema.sql 为准 · 数据来自本地 Postgres 与 Neo4j 只读查询</footer>
 </div>
-<script>
-(function(){
-
-/* ---------- 真实 Neo4j 数据（只读查询，2026-12-06） ---------- */
-const GNODES=[
-["ai 应用工程师","Concept",7],["星海科技","Org",6],["rrf","Concept",5],["rerank","Concept",4],
-["三级对齐策略","Concept",4],["优秀答案","Concept",4],["智能客服系统","Product",4],["知识图谱","Concept",4],
-["纯向量检索","Concept",4],["bge-m3","Product",3],["graph rag","Concept",3],["neo4j","Product",3],
-["三元组","Concept",3],["向量检索","Concept",3],["图检索","Concept",3],["智能客服团队","Org",3],
-["检索链路","Concept",3],["知识图谱建模能力","Concept",3],["1024维向量","Other",2],["bge-reranker-v2-m3","Product",2],
-["pgvector","Product",2],["rag 链路设计能力","Concept",2],["reciprocal rank fusion","Concept",2],["人工抽检","Concept",2],
-["关系库","Other",2],["别名审计表","Concept",2],["向量相似度阈值 0.92","Metric",2],["大模型","Concept",2],
-["子图","Concept",2],["客服","Concept",2],["工程落地能力","Concept",2],["归一化名称","Concept",2],
-["技术负责人","Person",2],["文档","Concept",2],["物流时效","Concept",2],["电商 saas","Product",2],
-["端到端延迟","Metric",2],["答案忠实度","Metric",2],["置信度阈值","Metric",2],["评测意识","Concept",2],
-["退货政策","Policy",2],["面试官","Person",2],["多跳问题","Concept",1],["实体对齐","Concept",1]
-];
-const GEDGES=[
-["星海科技","PRODUCES","智能客服系统"],["星海科技","PRODUCES","电商 saas"],["纯向量检索","PART_OF","智能客服系统"],
-["纯向量检索","USES","pgvector"],["纯向量检索","USES","bge-m3"],["bge-m3","PRODUCES","1024维向量"],
-["知识图谱","PART_OF","智能客服系统"],["知识图谱","DEPENDS_ON","大模型"],["知识图谱","USES","neo4j"],
-["graph rag","USES","rerank"],["退货政策","DEPENDS_ON","物流时效"],["客服","USES","neo4j"],
-["图检索","PART_OF","检索链路"],["向量检索","PART_OF","检索链路"],["rrf","DEPENDS_ON","向量检索"],
-["rrf","RELATES_TO","bge-reranker-v2-m3"],["rrf","DEPENDS_ON","图检索"],["rrf","DEFINED_AS","reciprocal rank fusion"],
-["三级对齐策略","USES","关系库"],["三级对齐策略","USES","归一化名称"],["三级对齐策略","USES","向量相似度阈值 0.92"],
-["rerank","CAUSES","端到端延迟"],["rerank","CAUSES","答案忠实度"],["ai 应用工程师","BELONGS_TO","智能客服团队"],
-["ai 应用工程师","DEPENDS_ON","技术负责人"],["ai 应用工程师","RELATES_TO","rag 链路设计能力"],
-["ai 应用工程师","RELATES_TO","工程落地能力"],["ai 应用工程师","RELATES_TO","评测意识"],
-["ai 应用工程师","RELATES_TO","知识图谱建模能力"],["智能客服团队","PART_OF","星海科技"],
-["知识图谱建模能力","RELATES_TO","三元组"],["面试官","RELATES_TO","三元组"],["子图","DEPENDS_ON","文档"],
-["人工抽检","PART_OF","优秀答案"],["置信度阈值","PART_OF","优秀答案"],["别名审计表","PART_OF","优秀答案"]
-];
-const TYPES={Concept:"#a78bfa",Org:"#10b981",Product:"#f59e0b",Policy:"#38bdf8",Other:"#94a3b8",Metric:"#f472b6",Person:"#60a5fa"};
-const NS="http://www.w3.org/2000/svg";
-function el(n,a={}){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
-
-/* 黄金角布局：度数越高越靠中心，视觉上接近力导向图 */
-const pos={};
-GNODES.forEach(([name,type,deg],i)=>{
-  const r=64+Math.sqrt(i)*40, a=i*2.399963;
-  pos[name]={x:450+Math.cos(a)*r*1.15,y:320+Math.sin(a)*r*0.86};
-});
-const edgeLayer=document.getElementById("graphEdges"),nodeLayer=document.getElementById("graphNodes");
-GEDGES.forEach(([s,rel,t])=>{
-  if(!pos[s]||!pos[t])return;
-  const g=el("g",{class:"g-edge-wrap","data-s":s,"data-t":t});
-  const line=el("line",{class:"g-edge",x1:pos[s].x,y1:pos[s].y,x2:pos[t].x,y2:pos[t].y});
-  const title=el("title");title.textContent=`${s} — ${rel} → ${t}`;line.appendChild(title);
-  g.appendChild(line);edgeLayer.appendChild(g);
-});
-GNODES.forEach(([name,type,deg])=>{
-  const p=pos[name],g=el("g",{class:"g-node","data-id":name});
-  const c=el("circle",{cx:p.x,cy:p.y,r:4.5+deg*1.15,fill:TYPES[type]});
-  const t=el("title");t.textContent=`${name} · ${type} · 度 ${deg}`;c.appendChild(t);g.appendChild(c);
-  const lab=el("text",{class:"g-label",x:p.x,y:p.y+4.5+deg*1.15+11});lab.textContent=name;g.appendChild(lab);
-  nodeLayer.appendChild(g);
-});
-document.getElementById("graphLegend").innerHTML=Object.entries(TYPES).map(([k,v])=>
-  `<span><i style="background:${v}"></i>${k}</span>`).join("");
-document.getElementById("graphSvg").addEventListener("mouseover",ev=>{
-  const node=ev.target.closest(".g-node");if(!node)return;
-  const id=node.dataset.id;
-  document.querySelectorAll(".g-node").forEach(n=>n.style.opacity=(n.dataset.id===id||GEDGES.some(e=>(e[0]===id&&e[2]===n.dataset.id)||(e[2]===id&&e[0]===n.dataset.id)))?1:.22);
-  document.querySelectorAll(".g-edge-wrap").forEach(e=>e.style.opacity=(e.dataset.s===id||e.dataset.t===id)?1:.12);
-});
-document.getElementById("graphSvg").addEventListener("mouseout",ev=>{
-  if(!ev.target.closest(".g-node"))return;
-  document.querySelectorAll(".g-node,.g-edge-wrap").forEach(e=>e.style.opacity="");
-});
-
-})();
-</script>
-<script>
-(function(){
-
-const NS = 'http://www.w3.org/2000/svg';
-const el = (tag, attrs = {}) => {
-  const n = document.createElementNS(NS, tag);
-  for (const k in attrs) n.setAttribute(k, attrs[k]);
-  return n;
-};
-
-const F = (name, type, mark = '') => ({ name, type, mark });
-const tables = {
-  doc: { name:'documents', nick:'原始文档', cls:'blue', x:60, y:60, w:320, fields:[
-    F('id','text','PK'), F('title','text'), F('source','text'), F('content','text'),
-    F('char_count','integer'), F('chunk_count','integer'), F('entity_count','integer'),
-    F('relation_count','integer'), F('status','text'), F('error','text'),
-    F('meta','jsonb','JSON'), F('created_at','timestamptz'), F('updated_at','timestamptz')
-  ]},
-  chunk: { name:'chunks', nick:'文档切片', cls:'blue', x:60, y:410, w:320, fields:[
-    F('id','text','PK'), F('doc_id','text','FK'), F('ord','integer'), F('content','text'),
-    F('char_count','integer'), F('embedding','vector(1024)','VEC'), F('created_at','timestamptz')
-  ]},
-  ent: { name:'entities', nick:'知识实体', cls:'green', x:480, y:60, w:320, fields:[
-    F('id','text','PK'), F('name','text'), F('canonical','text','UK'), F('type','text'),
-    F('description','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer'),
-    F('doc_ids','text[]','ARR'), F('created_at','timestamptz'), F('updated_at','timestamptz')
-  ]},
-  alias: { name:'entity_aliases', nick:'实体别名', cls:'green', x:480, y:410, w:320, fields:[
-    F('alias','text','PK'), F('entity_id','text','FK'), F('sim','real'), F('created_at','timestamptz')
-  ]},
-  rel: { name:'relations', nick:'实体关系', cls:'green', x:900, y:170, w:320, fields:[
-    F('id','text','PK'), F('src_id','text'), F('dst_id','text'), F('rel_type','text'),
-    F('description','text'), F('weight','real'), F('doc_id','text'), F('chunk_id','text'),
-    F('created_at','timestamptz')
-  ]},
-  run: { name:'runs', nick:'执行记录', cls:'orange', x:60, y:70, w:340, fields:[
-    F('id','text','PK'), F('kind','text'), F('status','text'), F('question','text'), F('answer','text'),
-    F('latency_ms','integer'), F('prompt_tokens','integer'), F('completion_tokens','integer'),
-    F('trace','jsonb','JSON'), F('result','jsonb','JSON'), F('created_at','timestamptz')
-  ]},
-  log: { name:'retrieval_logs', nick:'召回记录', cls:'orange', x:520, y:70, w:340, fields:[
-    F('id','text','PK'), F('run_id','text','FK'), F('channel','text'), F('ref_id','text'),
-    F('rank','integer'), F('score','real'), F('payload','jsonb','JSON')
-  ]},
-  chunkMini: { name:'chunks', nick:'被召回对象 A', cls:'blue', x:960, y:50, w:230, fields:[
-    F('id','text','PK'), F('doc_id','text','FK'), F('content','text'), F('embedding','vector(1024)','VEC'), F('ord','integer')
-  ]},
-  entMini: { name:'entities', nick:'被召回对象 B', cls:'green', x:960, y:260, w:230, fields:[
-    F('id','text','PK'), F('canonical','text','UK'), F('type','text'), F('embedding','vector(1024)','VEC'), F('mentions','integer')
-  ]}
-};
-
-function drawTable(svg, t) {
-  const h = 38 + t.fields.length * 18 + 14;
-  const g = el('g', { class: 'tbl ' + t.cls });
-  g.appendChild(el('rect', { class:'bg', x:t.x, y:t.y, width:t.w, height:h, rx:14 }));
-  const bar = el('path', {
-    class:'bar',
-    d:`M ${t.x} ${t.y+14} Q ${t.x} ${t.y} ${t.x+14} ${t.y} H ${t.x+t.w-14} Q ${t.x+t.w} ${t.y} ${t.x+t.w} ${t.y+14} V ${t.y+38} H ${t.x} Z`
-  });
-  g.appendChild(bar);
-  const tn = el('text', { class:'tn', x:t.x+16, y:t.y+25 }); tn.textContent = t.name; g.appendChild(tn);
-  const nk = el('text', { class:'nk', x:t.x+t.w-14, y:t.y+25, 'text-anchor':'end' }); nk.textContent = t.nick; g.appendChild(nk);
-  t.fields.forEach((f, i) => {
-    const y = t.y + 56 + i * 18;
-    let fx = t.x + 16;
-    if (f.mark) {
-      g.appendChild(el('rect', { class:'bd '+f.mark, x:fx, y:y-11, width:26, height:14, rx:4 }));
-      const b = el('text', { class:'bd '+f.mark, x:fx+13, y:y }); b.textContent = f.mark; g.appendChild(b);
-      fx += 34;
-    }
-    const fl = el('text', { class:'fl', x:fx, y }); fl.textContent = f.name; g.appendChild(fl);
-    const ty = el('text', { class:'ty', x:t.x+t.w-12, y }); ty.textContent = f.type; g.appendChild(ty);
-  });
-  svg.appendChild(g);
-}
-
-function drawEdge(svg, d, label, x, y, dash = false, marker = 'arrowBuild') {
-  svg.appendChild(el('path', { d, class: 'edge' + (dash ? ' dash' : ''), 'marker-end': `url(#${marker})` }));
-  if (!label) return;
-  let w = 12;
-  for (const ch of label) w += /[\u4e00-\u9fa5（）／]/.test(ch) ? 13 : 7.5;
-  svg.appendChild(el('rect', { class:'lbl-bg', x:x-w/2, y:y-13, width:w, height:19, rx:6 }));
-  const tx = el('text', { class:'lbl', x, y, 'text-anchor':'middle' }); tx.textContent = label; svg.appendChild(tx);
-}
-
-function drawLabel(svg, label, x, y) {
-  let w = 12;
-  for (const ch of label) w += /[\u4e00-\u9fa5（）／]/.test(ch) ? 13 : 7.5;
-  svg.appendChild(el('rect', { class:'lbl-bg', x:x-w/2, y:y-13, width:w, height:19, rx:6 }));
-  const tx = el('text', { class:'lbl', x, y, 'text-anchor':'middle' }); tx.textContent = label; svg.appendChild(tx);
-}
-
-function setup(svg, markerId) {
-  const defs = el('defs');
-  const m = el('marker', { id:markerId, markerWidth:9, markerHeight:9, refX:8, refY:4.5, orient:'auto' });
-  m.appendChild(el('path', { d:'M0,0 L9,4.5 L0,9 z', fill:'#94a3b8' }));
-  defs.appendChild(m); svg.appendChild(defs);
-}
-
-const build = document.getElementById('svgBuild');
-setup(build, 'arrowBuild');
-['doc','chunk','ent','alias','rel'].forEach(k => drawTable(build, tables[k]));
-drawEdge(build, 'M 220 360 L 220 410', 'id = doc_id', 300, 394);
-drawEdge(build, 'M 640 300 L 640 410', 'id = entity_id', 730, 380);
-drawEdge(build, 'M 380 200 L 480 200', 'id ∈ doc_ids', 432, 184);
-drawEdge(build, 'M 380 440 C 600 370, 730 330, 900 250', 'id = chunk_id', 640, 340, true);
-drawEdge(build, 'M 800 150 C 850 160, 875 200, 900 230', '', 0, 0, true);
-drawLabel(build, 'id = src_id', 850, 172);
-drawLabel(build, 'id = dst_id', 850, 196);
-drawEdge(build, 'M 220 595 L 220 650 L 1060 650 L 1060 390', 'id = doc_id（溯源）', 640, 642, true);
-
-const query = document.getElementById('svgQuery');
-setup(query, 'arrowQuery');
-['run','log','chunkMini','entMini'].forEach(k => drawTable(query, tables[k]));
-drawEdge(query, 'M 400 190 L 520 190', 'id = run_id', 462, 172);
-drawEdge(query, 'M 860 130 C 900 130, 920 130, 960 130', 'ref_id → chunk', 900, 112, true, 'arrowQuery');
-drawEdge(query, 'M 860 230 C 900 250, 920 310, 960 330', 'ref_id → entity', 900, 284, true, 'arrowQuery');
-
-})();
-</script>
 </body>
 </html>

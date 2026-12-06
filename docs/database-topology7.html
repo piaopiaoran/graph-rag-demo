@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GraphRAG 溯源拓扑 · 代码落地实现版（implemented）</title>
+<style>
+  :root{
+    --bg:#f6f8fc; --card:#fff; --ink:#1f2937; --sub:#64748b; --line:#e6ebf2;
+    --blue:#2563eb; --blue-bg:#eef4ff; --blue-line:#bfdbfe;
+    --green:#059669; --green-bg:#ecfdf5; --green-line:#a7f3d0;
+    --purple:#7c3aed; --purple-bg:#f3eefe; --purple-line:#ddd0fe;
+    --orange:#d97706; --orange-bg:#fff7ed; --orange-line:#fdba74;
+    --red:#dc2626; --red-bg:#fef2f2; --red-line:#fecaca;
+    --arrow:#94a3b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);padding:30px 24px 56px;line-height:1.6}
+  .wrap{max-width:1240px;margin:0 auto}
+  header{margin-bottom:20px}
+  h1{font-size:25px;font-weight:800;letter-spacing:.3px}
+  .lead{margin-top:9px;color:var(--sub);font-size:14.5px;max-width:1000px}
+  .lead b{color:var(--ink)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px;margin-bottom:21px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .sec-head{display:flex;align-items:center;gap:13px;margin-bottom:16px}
+  .sec-no{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff;flex:none}
+  .sec-head.blue .sec-no{background:var(--blue)} .sec-head.green .sec-no{background:var(--green)}
+  .sec-head.purple .sec-no{background:var(--purple)} .sec-head.orange .sec-no{background:var(--orange)}
+  .sec-head h2{font-size:18px;font-weight:750}
+  .sec-sub{font-size:12.5px;color:var(--sub)}
+
+  /* 流水线节点链 */
+  .pipe{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;justify-content:center}
+  .pnode{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:10px 13px;min-width:118px;text-align:center}
+  .pnode .pn{font-size:12.5px;font-weight:800}
+  .pnode .pr{font-size:10.5px;color:var(--sub);margin-top:2px}
+  .pnode.bind{border-color:var(--purple-line);background:var(--purple-bg)}
+  .pnode.bind .pn{color:#6d28d9}
+  .pnode.write{border-color:var(--green-line);background:var(--green-bg)}
+  .pnode.write .pn{color:#065f46}
+  .parrow{display:flex;align-items:center;justify-content:center;padding:0 7px;color:var(--arrow);font-size:16px}
+  .pipe-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--sub)}
+  .pipe-legend i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+
+  /* 表 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td code{background:#f1f5f9;padding:1px 6px;border-radius:5px;font-size:12px}
+  .ftype{display:inline-block;font-size:11px;color:#475569;background:#f1f5f9;padding:1px 7px;border-radius:6px}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:7px;white-space:nowrap}
+  .tag.new{color:#047857;background:#d1fae5}
+  .tag.keep{color:#1d4ed8;background:#dbeafe}
+  .tag.adj{color:#92400e;background:#fef3c7}
+  .tag.dep{color:#64748b;background:#f1f5f9}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.two{grid-template-columns:1fr}}
+  .col{border:1px solid var(--line);border-radius:15px;padding:16px 18px;background:#fbfcff}
+  .col h3{font-size:14px;font-weight:700;margin-bottom:10px}
+  .col.done h3{color:var(--green)} .col.todo h3{color:var(--orange)}
+  .col ul{margin-left:18px;font-size:13px;color:#334155}
+  .col li{margin:6px 0}
+
+  /* 样例 */
+  .sample{border:1px solid var(--line);border-radius:15px;background:#0f172a;color:#e2e8f0;padding:16px 18px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;line-height:1.9;overflow-x:auto}
+  .sample .k{color:#93c5fd} .sample .v{color:#bbf7d0} .sample .c{color:#64748b}
+  .sample-title{font-size:12.5px;color:var(--sub);margin-bottom:8px;font-family:inherit}
+
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:6px}
+  .note{border:1px solid var(--line);border-radius:13px;padding:14px 16px;background:#fbfcff}
+  .note b{display:block;font-size:13.5px;margin-bottom:5px}
+  .note span{font-size:12.5px;color:var(--sub)}
+  .foot{margin-top:12px;font-size:12px;color:var(--sub);line-height:1.8}
+  .foot b{color:var(--ink)}
+  .pill{display:inline-block;font-size:11px;font-weight:700;color:#065f46;background:var(--green-bg);border:1px solid var(--green-line);border-radius:8px;padding:2px 10px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>GraphRAG 溯源拓扑 · 代码落地实现版 <span class="pill">已入库实现</span></h1>
+  <p class="lead">
+    本版对应<b>已经改造并写入仓库的真实代码与 schema</b>，可与「行业建议版 <code>database-topology-provenance.html</code>」对照看：建议版列的目标结构，本版已在抽取、对齐、PG 落库、Neo4j 双写四个环节落地。
+    字段名 / 类型以仓库 <code>server/src/db/schema.sql</code> 为准；标注「留待后续」的条目为本版尚未实现。
+  </p>
+</header>
+
+<!-- ① 落地后建图流水线 -->
+<section>
+  <div class="sec-head blue">
+    <div class="sec-no">1</div>
+    <div><h2>落地后的建图流水线（LangGraph 节点）</h2><div class="sec-sub">紫色节点＝出处在抽取当下绑定；绿色节点＝PG / Neo4j 双写出处</div></div>
+  </div>
+
+  <div class="pipe">
+    <div class="pnode"><div class="pn">prepare</div><div class="pr">生成 docId</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">chunk</div><div class="pr">递归切块</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">embed</div><div class="pr">分块向量化</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode write"><div class="pn">persistChunks</div><div class="pr">PG + Neo4j 双写分块</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode bind"><div class="pn">extract</div><div class="pr">绑定 doc/chunk/偏移</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">align</div><div class="pr">实体对齐去重</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode write"><div class="pn">writeGraph</div><div class="pr">出处并集落库 + 双写</div></div>
+    <div class="parrow">▶</div>
+    <div class="pnode"><div class="pn">finalize</div><div class="pr">文档置 done</div></div>
+  </div>
+
+  <div class="pipe-legend">
+    <span><i style="background:var(--purple-bg);border:1.5px solid var(--purple-line)"></i>出处绑定：抽取窗口就带上来源分块 / 文档 / 字符偏移</span>
+    <span><i style="background:var(--green-bg);border:1.5px solid var(--green-line)"></i>双写落库：PG 事实表与 Neo4j 读模型写一致的出处属性</span>
+  </div>
+
+  <div class="notes" style="margin-top:14px">
+    <div class="note"><b>分块 id 全局同源</b><span>PG 与 Neo4j 的分块 id 统一由 <code>utils.chunkId(docId, ord)</code> 派生，避免两处拼法漂移；抽取出处、分块落库、图谱锚回用的是同一个 id。</span></div>
+    <div class="note"><b>合并不抹来源</b><span>跨窗口 / 跨文档命中同一三元组时，出处文档、分块取<b>并集</b>，出现次数 <code>mentions</code> 累加，证据片段保留最长，置信度取最高。</span></div>
+    <div class="note"><b>幂等迁移</b><span>schema 用 <code>CREATE TABLE IF NOT EXISTS</code> 建表 + <code>ALTER TABLE … ADD COLUMN IF NOT EXISTS</code> 补齐新列，老库启动时自动升级，可重复执行。</span></div>
+  </div>
+</section>
+
+<!-- ② relations 落地字段 -->
+<section>
+  <div class="sec-head green">
+    <div class="sec-no">2</div>
+    <div><h2>落地后的表结构：relations 出处字段（真实列）</h2><div class="sec-sub">状态：沿用＝原有列；新增＝本次落地；兼容＝旧版单值出处保留为冗余，读取优先用数组列</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th style="width:22%">字段</th><th style="width:17%">类型</th><th style="width:13%">状态</th><th>含义与落地职责</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>id</code></td><td><span class="ftype">text PK</span></td><td><span class="tag keep">沿用</span></td><td>关系唯一编号（PG 侧由文档 / 实体 / 关系拼接，幂等）。</td></tr>
+      <tr><td><code>src_id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>起点实体 → <code>entities.id</code>（代码层逻辑引用，无 DB 外键）。</td></tr>
+      <tr><td><code>dst_id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>终点实体 → <code>entities.id</code>。</td></tr>
+      <tr><td><code>rel_type</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>关系类型（谓语，白名单归一）。</td></tr>
+      <tr><td><code>description</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>关系陈述 / 描述；冲突合并时保留更长的一条。</td></tr>
+      <tr><td><code>weight</code></td><td><span class="ftype">real</span></td><td><span class="tag keep">沿用</span></td><td>抽取置信度，合并时取 <code>GREATEST</code>。</td></tr>
+      <tr><td><code>source_doc_ids</code></td><td><span class="ftype">text[]</span></td><td><span class="tag new">新增 · 主出处</span></td><td>出处文档 id 并集；多文档共现就存多个，替代旧单值 <code>doc_id</code>。</td></tr>
+      <tr><td><code>source_chunk_ids</code></td><td><span class="ftype">text[]</span></td><td><span class="tag new">新增 · 主出处</span></td><td>出处分块 id 并集，可直接锚回原文片段；替代旧恒空的 <code>chunk_id</code>。</td></tr>
+      <tr><td><code>evidence_text</code></td><td><span class="ftype">text</span></td><td><span class="tag new">新增</span></td><td>支撑这条事实的抽取窗口原文片段，供答案引用与高亮。</td></tr>
+      <tr><td><code>start_char</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>证据在所属分块内的起始字符偏移（窗口起点，近似）。</td></tr>
+      <tr><td><code>end_char</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>证据在所属分块内的结束字符偏移（近似）。</td></tr>
+      <tr><td><code>mentions</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>该事实在抽取中出现 / 命中的次数；合并时累加。</td></tr>
+      <tr><td><code>extractor</code></td><td><span class="ftype">text</span></td><td><span class="tag new">新增</span></td><td>抽取器标识，形如 <code>llm:deepseek-flash</code>，便于审计与重跑对比。</td></tr>
+      <tr><td><code>extracted_at</code></td><td><span class="ftype">timestamptz</span></td><td><span class="tag new">新增</span></td><td>本次抽取时间（ISO 落库）。</td></tr>
+      <tr><td><code>doc_id</code></td><td><span class="ftype">text</span></td><td><span class="tag dep">兼容冗余</span></td><td>旧版单值出处，写入时同步首出处；新读取请优先用 <code>source_doc_ids[]</code>。</td></tr>
+      <tr><td><code>chunk_id</code></td><td><span class="ftype">text</span></td><td><span class="tag dep">兼容冗余</span></td><td>旧版单值出处，同步首出处；新读取优先用 <code>source_chunk_ids[]</code>。</td></tr>
+      <tr><td><code>created_at</code></td><td><span class="ftype">timestamptz</span></td><td><span class="tag keep">沿用</span></td><td>记录创建时间。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="two" style="margin-top:16px">
+    <div class="col">
+      <h3>entities 落地的双向出处</h3>
+      <ul>
+        <li>原有 <code>doc_ids text[]</code>：出处文档并集（对齐冲突时并入）。</li>
+        <li>本次新增 <code>chunk_ids text[]</code>：出处分块并集，与分块做双向链接。</li>
+        <li>Neo4j 实体节点补 <code>sourceChunkIds[]</code>，沿用既有 <code>MENTIONED_IN</code> 边锚回分块。</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Neo4j 关系边落地属性</h3>
+      <ul>
+        <li>边属性写入 <code>sourceDocIds[]</code>、<code>sourceChunkIds[]</code>。</li>
+        <li>附带 <code>evidenceText</code>、<code>mentions</code>、<code>extractor</code>。</li>
+        <li>读模型与 PG 事实表出处保持一致，图遍历可回到分块。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ③ 代码改动清单 -->
+<section>
+  <div class="sec-head purple">
+    <div class="sec-no">3</div>
+    <div><h2>代码改动清单（按环节）</h2><div class="sec-sub">每个文件在溯源链路上承担的职责，便于对照源码复核</div></div>
+  </div>
+  <table>
+    <thead><tr><th style="width:24%">源码文件</th><th>本次落地改动</th></tr></thead>
+    <tbody>
+      <tr><td><code>utils.ts</code></td><td>新增 <code>chunkId(docId, ord)</code> 统一分块 id 派生；<code>unionArrays()</code> 字符串数组去重并集。</td></tr>
+      <tr><td><code>types.ts</code></td><td><code>Triple</code> / <code>ExtractedEntity</code> 补出处字段；抽出 <code>Provenance</code> 结构（doc/chunk 并集、证据、偏移、次数、抽取器、时间）。</td></tr>
+      <tr><td><code>rag/extractor.ts</code></td><td>逐窗口记录所属 <code>chunkId / docId / 窗口偏移</code>；关系合并时出处取并集、<code>mentions</code> 累加、证据取最长、置信度取最高；实体合并出处分块并集。</td></tr>
+      <tr><td><code>rag/aligner.ts</code></td><td>实体落 PG 时写入 <code>chunk_ids</code>，冲突时与 <code>doc_ids</code> 一样取并集。</td></tr>
+      <tr><td><code>graph/ingestGraph.ts</code></td><td>抽取调用改为 <code>extractTriples(chunks, docId)</code>；关系 UPSERT 合并出处数组、累加次数、保留最长证据与最高置信度，兼容列同步首出处。</td></tr>
+      <tr><td><code>rag/graphStore.ts</code></td><td>Neo4j 实体节点写 <code>sourceChunkIds</code>；关系边写 <code>sourceDocIds / sourceChunkIds / evidenceText / mentions / extractor</code>。</td></tr>
+      <tr><td><code>rag/vectorStore.ts</code></td><td>分块 id 复用统一 <code>chunkId()</code>，与图谱侧同源。</td></tr>
+      <tr><td><code>db/schema.sql</code></td><td>建表加新列；追加幂等 <code>ALTER TABLE ADD COLUMN IF NOT EXISTS</code> 供已有库升级。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ④ 真实落库样例 -->
+<section>
+  <div class="sec-head orange">
+    <div class="sec-no">4</div>
+    <div><h2>真实落库样例（一条关系事实）</h2><div class="sec-sub">端到端入库后从 PG 实测取出的一行，字段取值对应上面的表结构</div></div>
+  </div>
+  <div class="sample-title">relations 一行（示例值，id / 文档号已截断展示）</div>
+  <div class="sample">
+<span class="c">// 关系：智能客服系统 —USES→ Neo4j</span>
+{
+  <span class="k">rel_type</span>:        <span class="v">"USES"</span>,
+  <span class="k">source_doc_ids</span>:  [<span class="v">"d_e921…5566"</span>],
+  <span class="k">source_chunk_ids</span>:[<span class="v">"c_cb0e5566_000"</span>],
+  <span class="k">evidence_text</span>:   <span class="v">"星海科技是一家做电商 SaaS 的公司，2024 …"</span>,
+  <span class="k">start_char</span>:      <span class="v">0</span>,
+  <span class="k">end_char</span>:        <span class="v">136</span>,
+  <span class="k">mentions</span>:       <span class="v">1</span>,
+  <span class="k">extractor</span>:       <span class="v">"llm:deepseek-flash"</span>,
+  <span class="k">extracted_at</span>:    <span class="v">"2026-12-06T07:25:02.308Z"</span>,
+  <span class="k">doc_id</span>:          <span class="v">"d_e921…5566"</span>,   <span class="c">// 兼容冗余＝首出处</span>
+  <span class="k">chunk_id</span>:        <span class="v">"c_cb0e5566_000"</span>  <span class="c">// 兼容冗余＝首出处</span>
+}
+  </div>
+  <p class="foot">
+    <b>回溯路径：</b>答案 → 关系事实 → <code>source_chunk_ids[]</code> 命中分块 → 分块所属 <code>source_doc_ids[]</code> 原始文档 → 按 <code>start_char / end_char</code> 高亮证据片段。
+  </p>
+</section>
+
+<!-- ⑤ 已实现 / 留待后续 -->
+<section>
+  <div class="sec-head green">
+    <div class="sec-no">5</div>
+    <div><h2>已实现 vs 留待后续（诚实对照）</h2><div class="sec-sub">避免把建议设计当成现状；下列「留待」为本版尚未做的部分</div></div>
+  </div>
+  <div class="two">
+    <div class="col done">
+      <h3>✅ 本版已实现</h3>
+      <ul>
+        <li>抽取当下绑定来源文档 / 分块 / 窗口偏移。</li>
+        <li>出处数组并集、证据片段、字符偏移、出现次数、抽取器与抽取时间。</li>
+        <li>实体 <code>chunk_ids[]</code> 双向出处，PG 与 Neo4j 双写一致。</li>
+        <li>关系 UPSERT 合并出处、累加次数、保留最长证据。</li>
+        <li>老库幂等升级；类型检查与纯函数校验通过。</li>
+      </ul>
+    </div>
+    <div class="col todo">
+      <h3>⏳ 留待后续</h3>
+      <ul>
+        <li><b>头尾分组出处：</b>当前关系整体记一组出处；尚未拆 <code>head / tail / relation</code> 三组分别挂来源。</li>
+        <li><b>独立 Evidence / Occurrence 节点：</b>出处挂在边属性上（流派 A）；未建独立证据节点（流派 B）。</li>
+        <li><b>精确 span：</b>偏移为窗口起点近似，非实体 / 关系在句中的精确起止。</li>
+        <li><b>历史数据回填：</b>改造前入库的旧记录新字段为空，需重跑建图才会补齐。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot">
+    <b>对照阅读：</b><code>database-topology-provenance.html</code> 是行业建议目标结构；本版是其在本仓库的落地实现，两者字段命名一一对应，差异即上方「留待后续」。
+  </p>
+</section>
+
+</div>
+</body>
+</html>

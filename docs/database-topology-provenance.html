@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GraphRAG 溯源拓扑 · 行业标准改造版（provenance-ready）</title>
+<style>
+  :root{
+    --bg:#f6f8fc; --card:#fff; --ink:#1f2937; --sub:#64748b; --line:#e6ebf2;
+    --blue:#2563eb; --blue-bg:#eef4ff; --blue-line:#bfdbfe;
+    --green:#059669; --green-bg:#ecfdf5; --green-line:#a7f3d0;
+    --purple:#7c3aed; --purple-bg:#f3eefe; --purple-line:#ddd0fe;
+    --orange:#d97706; --orange-bg:#fff7ed; --orange-line:#fdba74;
+    --arrow:#94a3b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);padding:30px 24px 56px;line-height:1.6}
+  .wrap{max-width:1240px;margin:0 auto}
+  header{margin-bottom:20px}
+  h1{font-size:25px;font-weight:800;letter-spacing:.3px}
+  .lead{margin-top:9px;color:var(--sub);font-size:14.5px;max-width:1000px}
+  .lead b{color:var(--ink)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px;margin-bottom:21px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .sec-head{display:flex;align-items:center;gap:13px;margin-bottom:16px}
+  .sec-no{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff;flex:none}
+  .sec-head.blue .sec-no{background:var(--blue)} .sec-head.green .sec-no{background:var(--green)}
+  .sec-head.purple .sec-no{background:var(--purple)} .sec-head.orange .sec-no{background:var(--orange)}
+  .sec-head h2{font-size:18px;font-weight:750}
+  .sec-sub{font-size:12.5px;color:var(--sub)}
+
+  /* 双层链路图 */
+  .layers{display:grid;gap:14px}
+  .layer{border:1.5px dashed;border-radius:16px;padding:16px 18px}
+  .layer.lex{background:var(--blue-bg);border-color:var(--blue-line)}
+  .layer.ent{background:var(--green-bg);border-color:var(--green-line)}
+  .layer h3{font-size:13px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .layer .nodes{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+  .node{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:11px 16px;text-align:center;min-width:150px}
+  .node .nn{font-size:13.5px;font-weight:800}
+  .node .nr{font-size:11px;color:var(--sub);margin-top:2px}
+  .node.doc{border-color:var(--blue-line)} .node.doc .nn{color:#1e3a8a}
+  .node.chunk{border-color:var(--blue-line)} .node.chunk .nn{color:#1e3a8a}
+  .node.entity{border-color:var(--green-line)} .node.entity .nn{color:#065f46}
+  .node.rel{border-style:dashed;border-color:var(--purple-line)} .node.rel .nn{color:#6d28d9}
+  .alink{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:96px}
+  .alink .lab{font-size:11px;font-weight:700;color:var(--sub)}
+  .alink .ar{font-size:17px;color:var(--arrow)}
+  .anchor{display:flex;justify-content:center;margin:2px 0}
+  .anchor .alink .lab{color:var(--purple)}
+
+  /* 表 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td code{background:#f1f5f9;padding:1px 6px;border-radius:5px;font-size:12px}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:7px;white-space:nowrap}
+  .tag.new{color:#047857;background:#d1fae5}
+  .tag.keep{color:#1d4ed8;background:#dbeafe}
+  .tag.adj{color:#92400e;background:#fef3c7}
+  .tag.log{color:#64748b;background:#f1f5f9}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.two{grid-template-columns:1fr}}
+  .col{border:1px solid var(--line);border-radius:15px;padding:16px 18px;background:#fbfcff}
+  .col h3{font-size:14px;font-weight:700;margin-bottom:10px}
+  .col.now h3{color:var(--sub)} .col.target h3{color:var(--green)}
+  .col ul{margin-left:18px;font-size:13px;color:#334155}
+  .col li{margin:5px 0}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:900px){.steps{grid-template-columns:1fr}}
+  .step{border:1px solid var(--line);border-radius:15px;padding:16px 18px;background:#fbfcff}
+  .step .n{width:28px;height:28px;border-radius:9px;background:var(--purple);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px;margin-bottom:9px}
+  .step b{font-size:13.5px}
+  .step p{font-size:12.5px;color:var(--sub);margin-top:4px}
+
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:6px}
+  .note{border:1px solid var(--line);border-radius:13px;padding:14px 16px;background:#fbfcff}
+  .note b{display:block;font-size:13.5px;margin-bottom:5px}
+  .note span{font-size:12.5px;color:var(--sub)}
+  .foot{margin-top:12px;font-size:12px;color:var(--sub);line-height:1.8}
+  .foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>GraphRAG 溯源拓扑 · 行业标准改造版</h1>
+  <p class="lead">
+    目标：让进图的每条事实都能<b>回溯到原文段落</b>。本版对照主流 GraphRAG 实践（FalkorDB / Neo4j Document Intelligence / LlamaIndex 属性图），
+    给出<b>标准双层溯源链路</b>、<b>改造后的出处字段表</b>、现状与行业做法对照，以及最小落地路径。表结构为建议设计，最终以仓库 <code>schema.sql</code> 为准。
+  </p>
+</header>
+
+<!-- ① 标准溯源链路 -->
+<section>
+  <div class="sec-head blue">
+    <div class="sec-no">1</div>
+    <div><h2>标准双层溯源链路（lexical 层 + entity 层）</h2><div class="sec-sub">词法层存文档与分块，实体层存概念与关系；通过「提及 / 出处」边锚回分块，形成完整回溯链</div></div>
+  </div>
+
+  <div class="layers">
+    <div class="layer lex">
+      <h3>📄 lexical 层（词法 / 原文层）</h3>
+      <div class="nodes">
+        <div class="node doc"><div class="nn">Document</div><div class="nr">原始文档</div></div>
+        <div class="alink"><span class="lab">PART_OF 包含</span><span class="ar">──▶</span></div>
+        <div class="node chunk"><div class="nn">Chunk</div><div class="nr">分块 + 向量 + 字符偏移</div></div>
+      </div>
+    </div>
+
+    <div class="anchor">
+      <div class="alink"><span class="lab">MENTIONED_IN / 出处锚回边</span><span class="ar">▲</span></div>
+    </div>
+
+    <div class="layer ent">
+      <h3>🧑‍💼 entity 层（概念 / 关系层）</h3>
+      <div class="nodes">
+        <div class="node entity"><div class="nn">Entity 头实体</div><div class="nr">canonical 唯一</div></div>
+        <div class="alink"><span class="lab">RELATES 关系</span><span class="ar">──▶</span></div>
+        <div class="node entity"><div class="nn">Entity 尾实体</div><div class="nr">canonical 唯一</div></div>
+        <div class="alink"><span class="lab">SUPPORTED_BY</span><span class="ar">◀──</span></div>
+        <div class="node rel"><div class="nn">Relation 关系事实</div><div class="nr">带出处 + 证据片段</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes" style="margin-top:14px">
+    <div class="note"><b>双向链接（硬约束）</b><span>分块记录它提到的实体 id 列表 <code>chunk.entities[]</code>；实体 / 关系记录来源分块 id 列表 <code>entity.source_chunks[]</code>。缺了双向冗余，就无法从图遍历回到可引用段落。</span></div>
+    <div class="note"><b>一条事实多出处</b><span>同一三元组在多个段落出现时，出处保留为<b>并集数组</b>，不去重抹掉来源；审计场景下每条「陈述出现（occurrence）」可单独编号。</span></div>
+    <div class="note"><b>回溯方向</b><span>答案 → 证据分块 → 实体 / 关系 → 来源分块 → 原始文档；每一跳都能点回原文并高亮命中片段。</span></div>
+  </div>
+</section>
+
+<!-- ② 改造后的字段表 -->
+<section>
+  <div class="sec-head green">
+    <div class="sec-no">2</div>
+    <div><h2>改造后的出处字段：relations（行业目标结构）</h2><div class="sec-sub">相比现状：单值出处改为数组、补证据片段与偏移、补抽取溯源信息；标注沿用 / 调整 / 新增</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th style="width:21%">字段</th><th style="width:16%">类型</th><th style="width:14%">状态</th><th>含义解释</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用 PK</span></td><td>关系唯一编号，可由 <code>sha1(头canonical｜关系｜尾canonical)</code> 派生，保证幂等。</td></tr>
+      <tr><td><code>src_id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>起点实体 → entities.id。</td></tr>
+      <tr><td><code>dst_id</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>终点实体 → entities.id。</td></tr>
+      <tr><td><code>rel_type</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>关系类型（谓语）。</td></tr>
+      <tr><td><code>description</code></td><td><span class="ftype">text</span></td><td><span class="tag keep">沿用</span></td><td>关系陈述 / 描述。</td></tr>
+      <tr><td><code>confidence</code></td><td><span class="ftype">real</span></td><td><span class="tag adj">调整 weight</span></td><td>抽取置信度（现状 <code>weight</code> 可复用或改名）。</td></tr>
+      <tr><td><code>source_doc_ids</code></td><td><span class="ftype">text[]</span></td><td><span class="tag adj">替代 doc_id</span></td><td>出处文档 id 列表；多文档共现就存多个，替代现状的单值 <code>doc_id</code>。</td></tr>
+      <tr><td><code>source_chunk_ids</code></td><td><span class="ftype">text[]</span></td><td><span class="tag adj">替代 chunk_id</span></td><td>出处分块 id 列表；替代现状恒为 NULL 的 <code>chunk_id</code>，去重合并时累加为并集。</td></tr>
+      <tr><td><code>evidence_text</code></td><td><span class="ftype">text</span></td><td><span class="tag new">新增</span></td><td>支撑这条事实的原句 / 原文片段，供答案引用与高亮。</td></tr>
+      <tr><td><code>start_char</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>证据在分块内的起始字符偏移（可空）。</td></tr>
+      <tr><td><code>end_char</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>证据在分块内的结束字符偏移（可空）。</td></tr>
+      <tr><td><code>extractor</code></td><td><span class="ftype">text</span></td><td><span class="tag new">新增</span></td><td>抽取模型名 / 版本，便于追溯与重跑对比。</td></tr>
+      <tr><td><code>extracted_at</code></td><td><span class="ftype">timestamptz</span></td><td><span class="tag new">新增</span></td><td>抽取时间。</td></tr>
+      <tr><td><code>mentions</code></td><td><span class="ftype">integer</span></td><td><span class="tag new">新增</span></td><td>该事实被提到的次数。</td></tr>
+      <tr><td><code>created_at</code></td><td><span class="ftype">timestamptz</span></td><td><span class="tag keep">沿用</span></td><td>记录创建时间。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="two" style="margin-top:16px">
+    <div class="col">
+      <h3>entities 建议补充</h3>
+      <ul>
+        <li>现状 <code>doc_ids text[]</code> 记录出处文档；建议补 <code>source_chunk_ids text[]</code>，与分块双向链接。</li>
+        <li>可补 <code>evidence_text</code> / 偏移，便于实体描述回溯到原句。</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>图库（Neo4j）对应做法</h3>
+      <ul>
+        <li>关系边属性写 <code>sourceChunkIds[]</code>、<code>evidence</code>、<code>confidence</code>。</li>
+        <li>或建独立锚回边：<code>(Chunk)-[:MENTIONED_IN]->(Entity)</code>、<code>(Chunk)-[:SUPPORTED_BY]->(Relation)</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ③ 现状 vs 行业 -->
+<section>
+  <div class="sec-head purple">
+    <div class="sec-no">3</div>
+    <div><h2>现状 demo 对照行业标准</h2><div class="sec-sub">差距集中在出处粒度、证据保留和双向链接三处</div></div>
+  </div>
+  <table>
+    <thead><tr><th style="width:18%">维度</th><th style="width:38%">现状 demo</th><th>行业标准做法</th></tr></thead>
+    <tbody>
+      <tr><td>出处粒度</td><td><code>doc_id</code> 单值；<code>chunk_id</code> 恒为 NULL</td><td><code>source_doc_ids[]</code>、<code>source_chunk_ids[]</code> 数组，多出处保留并集。</td></tr>
+      <tr><td>证据片段</td><td>无原文片段与偏移</td><td>存 <code>evidence_text</code> + <code>start_char / end_char</code>，支持高亮回跳。</td></tr>
+      <tr><td>合并去重</td><td>全局合并按 <code>source｜relation｜target</code> 去重，来源分块信息被丢弃</td><td>去重时出处累加并入数组，不覆盖；多出处各自留痕。</td></tr>
+      <tr><td>双向链接</td><td>分块未存提及实体；实体仅 <code>doc_ids[]</code></td><td><code>chunk.entities[]</code> ↔ <code>entity.source_chunks[]</code> 双向冗余。</td></tr>
+      <tr><td>抽取溯源</td><td>仅关系置信度 <code>weight</code></td><td>边带 <code>confidence</code>、<code>extractor</code>、<code>extracted_at</code>。</td></tr>
+      <tr><td>图库锚回</td><td>关系边只写 <code>docId</code></td><td>补 <code>MENTIONED_IN / SUPPORTED_BY</code> 锚回边，或边内挂分块 id 列表。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ④ 头尾出处分组 -->
+<section>
+  <div class="sec-head orange">
+    <div class="sec-no">4</div>
+    <div><h2>头、尾来自不同段落时怎么记</h2><div class="sec-sub">按抽取窗口决定出处粒度，跨段关联单独标注</div></div>
+  </div>
+  <div class="notes">
+    <div class="note"><b>① 窗口内抽取（最常见）</b><span>三元组只在同一 chunk / 滑窗 / 同一句内抽出，头尾天然同出处，关系记一个 <code>source_chunk</code> 即可。</span></div>
+    <div class="note"><b>② 严谨分组出处</b><span>拆成三组分别挂：<code>head_source_ids[]</code>、<code>tail_source_ids[]</code>、<code>relation_source_ids[]</code>；或用独立 Evidence 节点分别连头尾与关系。</span></div>
+    <div class="note"><b>③ 跨段建边</b><span>实体对齐后把不同段落的同一概念合并，跨段关联二次建边并单独标注出处，不冒充同段证据。</span></div>
+  </div>
+</section>
+
+<!-- ⑤ 落地路径 -->
+<section>
+  <div class="sec-head green">
+    <div class="sec-no">5</div>
+    <div><h2>最小落地路径（三步）</h2><div class="sec-sub">先达到流派 A（出处挂边属性），需要审计引用时再升级独立证据节点</div></div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><b>抽取当下绑定来源</b><p>三元组结构带上当前 <code>chunk</code> / 窗口索引；抽取结果保留来源，不在中途丢掉。</p></div>
+    <div class="step"><div class="n">2</div><b>合并保留出处并集</b><p>全局去重时把出处累加进数组（doc / chunk 列表），证据片段与偏移一并保留，不覆盖。</p></div>
+    <div class="step"><div class="n">3</div><b>补字段与锚回边</b><p>表加 <code>evidence_text</code>、偏移、抽取溯源；图库补提及 / 出处锚回边，打通答案到原文的回溯链。</p></div>
+  </div>
+  <p class="foot">
+    <b>参考实践：</b>FalkorDB 关系边 <code>source_chunk_ids</code> + 实体 <code>MENTIONED_IN</code> 边（带字符偏移 spans）；Neo4j Document Intelligence 词法层 / 实体层双层，实体经提及边锚回分块；LlamaIndex 属性图用 <code>ChunkNode</code> 承载实体与关系的来源文本。
+  </p>
+</section>
+
+</div>
+</body>
+</html>

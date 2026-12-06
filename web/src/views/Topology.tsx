@@ -380,6 +380,16 @@ export default function Topology() {
           <div className="card-head">
             <span className="card-title">系统拓扑</span>
             <span className="card-sub">悬停看调用关系 · 点击看实现细节</span>
+            <a
+              className="btn sm ghost"
+              style={{ marginLeft: "auto", alignSelf: "center" }}
+              href="/graph-rag-demo-database-topology.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="打开完整的数据库表 / 字段 / 溯源拓扑（新窗口）"
+            >
+              完整数据库表拓扑 ↗
+            </a>
           </div>
 
           <svg className="topo-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Graph RAG 系统拓扑图">

@@ -72,9 +72,9 @@ make build && make start   # 只跑 8000，后端直接托管 web/dist
 |---|---|
 | `graph_rag_demo_documents` | 原始文档与建图状态 |
 | `graph_rag_demo_chunks` | 分块 + `vector(1024)` 向量 |
-| `graph_rag_demo_entities` | 实体镜像（canonical 唯一），带向量供实体链接 |
+| `graph_rag_demo_entities` | 实体镜像（canonical 唯一），带向量供实体链接；`doc_ids`/`chunk_ids` 记录出处文档与分块 |
 | `graph_rag_demo_entity_aliases` | 对齐产生的别名，可审计 |
-| `graph_rag_demo_relations` | 关系事实表，带 doc_id 出处 |
+| `graph_rag_demo_relations` | 关系事实表；出处为 `source_doc_ids[]`/`source_chunk_ids[]` 并集，附 `evidence_text`、字符偏移、`mentions`、`extractor`、`extracted_at` |
 | `graph_rag_demo_runs` | 每次问答/建图的 trace 与 token 统计 |
 | `graph_rag_demo_retrieval_logs` | 每通道的召回排名与分数（讲 RRF 用） |
 

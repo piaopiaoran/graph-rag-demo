@@ -4,6 +4,25 @@ export const newId = (prefix = "") => prefix + crypto.randomBytes(12).toString("
 
 export const sha1 = (s: string) => crypto.createHash("sha1").update(s, "utf8").digest("hex");
 
+/** 分块 id：PG 与 Neo4j 必须同源，统一从这里派生，避免两处拼法漂移 */
+export const chunkId = (docId: string, ord: number) =>
+  `c_${docId.slice(-8)}_${String(ord).padStart(3, "0")}`;
+
+/** 字符串数组去重并集（出处合并用，保持稳定顺序） */
+export const unionArrays = (...lists: Array<string[] | undefined>): string[] => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of lists) {
+    for (const x of list ?? []) {
+      if (x && !seen.has(x)) {
+        seen.add(x);
+        out.push(x);
+      }
+    }
+  }
+  return out;
+};
+
 const CJK = /[\u4e00-\u9fff]/g;
 
 /** 粗估 token：中文按字，英文按 4 字符。只用于预算提示，不追求精确 */

@@ -1,4 +1,5 @@
 import { q, T, vec } from "../db/pg";
+import { chunkId } from "../utils";
 import type { Chunk } from "./chunker";
 
 export interface ChunkRow {
@@ -17,7 +18,7 @@ export async function insertChunks(
 ): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < chunks.length; i++) {
-    const id = `c_${docId.slice(-8)}_${String(chunks[i].ord).padStart(3, "0")}`;
+    const id = chunkId(docId, chunks[i].ord);
     ids.push(id);
     await q(
       `INSERT INTO ${T("chunks")} (id, doc_id, ord, content, char_count, embedding)

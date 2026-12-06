@@ -8,6 +8,7 @@ import { ensureSchema, q } from "./db/pg";
 import { initNeo4j } from "./db/neo4j";
 import { initRedis } from "./db/redis";
 import { router } from "./api/router";
+import { docPages } from "./api/docPages";
 import { createLogger } from "./logger";
 
 const log = createLogger("server");
@@ -34,6 +35,9 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 app.use(config.apiPrefix, router);
+
+// 原文库：后端直出的目录页 / 正文页（独立 HTML，不走 React SPA）
+app.use("/docs", docPages);
 
 // 生产：直接托管构建好的前端（frontend 也可以在 dev 模式单独跑）
 const webDist = path.resolve(__dirname, "../../web/dist");

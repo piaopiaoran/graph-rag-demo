@@ -31,13 +31,14 @@ export async function alignEntities(
   const texts = entities.map((e) => (e.description ? `${e.name}：${e.description}` : e.name));
   const vectors = await embed(texts);
 
-  const rows: Array<{ a: AlignedEntity; emb: number[]; fresh: boolean }> = [];
+  const rows: Array<{ a: AlignedEntity; emb: number[]; fresh: boolean; chunkIds: string[] }> = [];
   let aliasCount = 0;
 
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i];
     const canonical = normalizeName(e.name);
     const emb = vectors[i];
+    const chunkIds = e.chunkIds ?? [];
 
     const exact = await q1<ExistingEntityRow>(
       `SELECT id, name, canonical, type, description FROM ${T("entities")} WHERE canonical = $1`,
@@ -56,6 +57,7 @@ export async function alignEntities(
         },
         emb,
         fresh: false,
+        chunkIds,
       });
       continue;
     }
@@ -83,6 +85,7 @@ export async function alignEntities(
         },
         emb,
         fresh: false,
+        chunkIds,
       });
       await q(
         `INSERT INTO ${T("entity_aliases")} (alias, entity_id, sim)
@@ -107,15 +110,16 @@ export async function alignEntities(
       },
       emb,
       fresh: true,
+      chunkIds,
     });
   }
 
-  // 落 PG 事实表（幂等 upsert）
-  for (const { a } of rows) {
+  // 落 PG 事实表（幂等 upsert；出处分块 / 文档冲突时取并集）
+  for (const { a, chunkIds } of rows) {
     await q(
       `INSERT INTO ${T("entities")}
-          (id, name, canonical, type, description, mentions, doc_ids)
-       VALUES ($1,$2,$3,$4,$5,1,$6::text[])
+          (id, name, canonical, type, description, mentions, doc_ids, chunk_ids)
+       VALUES ($1,$2,$3,$4,$5,1,$6::text[],$7::text[])
        ON CONFLICT (canonical) DO UPDATE
           SET mentions = ${T("entities")}.mentions + 1,
               description = CASE
@@ -123,8 +127,10 @@ export async function alignEntities(
                  THEN EXCLUDED.description ELSE ${T("entities")}.description END,
               doc_ids = (SELECT array_agg(DISTINCT x)
                            FROM unnest(${T("entities")}.doc_ids || EXCLUDED.doc_ids) AS x),
+              chunk_ids = (SELECT array_agg(DISTINCT x)
+                             FROM unnest(${T("entities")}.chunk_ids || EXCLUDED.chunk_ids) AS x),
               updated_at = now()`,
-      [a.id, a.name, a.canonical, a.type, a.description, [docId]]
+      [a.id, a.name, a.canonical, a.type, a.description, [docId], chunkIds]
     );
   }
 
